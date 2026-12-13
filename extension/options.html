@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>QuickDL 拡張機能設定</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="options-container">
+    <div class="header">
+      <div class="brand">
+        <img src="icons/icon48.png" alt="QuickDL">
+        <span>QuickDL 拡張機能設定</span>
+      </div>
+    </div>
+
+    <div class="glass-card">
+      <label class="field-label" for="toolbarBehaviorSelect">ツールバーアイコンをクリックした時の動作</label>
+      <select id="toolbarBehaviorSelect" class="select-input">
+        <option value="instant_video">ワンクリックで即ダウンロード（動画 MP4 / 4K優先）</option>
+        <option value="instant_audio">ワンクリックで即ダウンロード（音声 M4A / MP3）</option>
+        <option value="popup">ポップアップメニューを表示（毎回形式を選択）</option>
+      </select>
+      <p class="hint">
+        ※ ページやリンク上の右クリックメニュー「QuickDLで即ダウンロード」はどの設定でも常に利用できます。
+      </p>
+    </div>
+
+    <div class="glass-card">
+      <label class="field-label" for="schemeNameInput">MacアプリのURLスキーム名</label>
+      <input
+        id="schemeNameInput"
+        class="text-input"
+        type="text"
+        placeholder="quickdl"
+        spellcheck="false"
+      >
+      <p class="hint">
+        デフォルトは <code>quickdl</code>（<code>quickdl://download?url=...</code>）です。Macアプリの <code>AppBranding.xcconfig</code> で名称変更した場合のみ合わせて変更してください。
+      </p>
+    </div>
+
+    <div class="btn-row">
+      <button id="saveBtn" class="btn btn-primary">設定を保存</button>
+      <button id="testSchemeBtn" class="btn">連携テストを実行</button>
+    </div>
+
+    <div id="statusMessage" class="status-msg"></div>
+  </main>
+
+  <script type="module" src="options.js"></script>
+</body>
+</html>

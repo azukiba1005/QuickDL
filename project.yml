@@ -1,0 +1,80 @@
+name: QuickDL
+configs:
+  Debug: debug
+  Release: release
+configFiles:
+  Debug: Config/AppBranding.xcconfig
+  Release: Config/AppBranding.xcconfig
+options:
+  bundleIdPrefix: com.personal
+  deploymentTarget:
+    macOS: "26.0"
+  xcodeVersion: "26.0"
+  createIntermediateGroups: true
+  generateEmptyDirectories: true
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MACOSX_DEPLOYMENT_TARGET: "26.0"
+    MARKETING_VERSION: "$(APP_VERSION)"
+    CURRENT_PROJECT_VERSION: "$(APP_BUILD_NUMBER)"
+
+targets:
+  QuickDL:
+    type: application
+    platform: macOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: QuickDL
+        excludes:
+          - "Resources/Info.plist"
+          - "Resources/QuickDL.entitlements"
+    info:
+      path: QuickDL/Resources/Info.plist
+    entitlements:
+      path: QuickDL/Resources/QuickDL.entitlements
+    settings:
+      base:
+        PRODUCT_NAME: "$(APP_DISPLAY_NAME)"
+        PRODUCT_BUNDLE_IDENTIFIER: "$(APP_BUNDLE_ID)"
+        INFOPLIST_FILE: QuickDL/Resources/Info.plist
+        CODE_SIGN_ENTITLEMENTS: QuickDL/Resources/QuickDL.entitlements
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_IDENTITY: "-"
+        ENABLE_HARDENED_RUNTIME: NO
+        ENABLE_APP_SANDBOX: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        COMBINE_HIDPI_IMAGES: YES
+
+  QuickDLTests:
+    type: bundle.unit-test
+    platform: macOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: QuickDLTests
+    dependencies:
+      - target: QuickDL
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        BUNDLE_LOADER: "$(TEST_HOST)"
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/$(APP_DISPLAY_NAME).app/Contents/MacOS/$(APP_DISPLAY_NAME)"
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_IDENTITY: "-"
+
+schemes:
+  QuickDL:
+    build:
+      targets:
+        QuickDL: all
+        QuickDLTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - QuickDLTests
+    archive:
+      config: Release

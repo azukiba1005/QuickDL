@@ -1,0 +1,339 @@
+import AppKit
+import Foundation
+import Observation
+
+enum MainWorkspaceSection: String, CaseIterable, Identifiable {
+    case queue = "キュー"
+    case history = "履歴"
+
+    var id: String { rawValue }
+
+    var systemImage: String {
+        switch self {
+        case .queue: return "arrow.down.circle"
+        case .history: return "clock.arrow.circlepath"
+        }
+    }
+}
+
+@MainActor
+@Observable
+final class AppState {
+    static let shared = AppState()
+
+    let settings: AppSettings
+    let historyStore: HistoryStore
+    let queueManager: DownloadQueueManager
+    let clipboardMonitor: ClipboardMonitor
+
+    var activeSection: MainWorkspaceSection = .queue
+    var binaryStatus = BinaryStatus()
+    var isCheckingBinaries = true
+    var urlInput: String = ""
+    var validationMessage: String?
+    var transientToastMessage: String?
+    var isShowingSettingsSheet = false
+
+    // Phase 2: 詳細オプション状態
+    var isAdvancedOptionsExpanded = false
+    var advancedOptions: DownloadOptions = .defaultVideo4K
+
+    // Phase 2: プレイリスト取得・選択シート状態
+    var isFetchingPlaylist = false
+    var activePlaylistMetadata: PlaylistMetadata?
+    var playlistInitialOptions: DownloadOptions = .defaultVideo4K
+
+    // Phase 3: 外部URLスキーム重複受信防止 & ウィンドウ復帰フック
+    var requestOpenMainWindow: (@MainActor () -> Void)?
+    private var hasBootstrapped = false
+    private var lastHandledSchemeEvent: (rawURL: String, timestamp: Date)?
+    private var toastDismissTask: Task<Void, Never>?
+
+    init(settings: AppSettings? = nil, historyStore: HistoryStore? = nil) {
+        let resolvedSettings = settings ?? AppSettings()
+        let resolvedHistory = historyStore ?? HistoryStore()
+        self.settings = resolvedSettings
+        self.historyStore = resolvedHistory
+        self.queueManager = DownloadQueueManager(settings: resolvedSettings, historyStore: resolvedHistory)
+        self.clipboardMonitor = ClipboardMonitor(settings: resolvedSettings)
+    }
+
+    var currentInputPlaylistKind: PlaylistURLKind {
+        PlaylistService.classifyURL(urlInput)
+    }
+
+    func bootstrap() async {
+        guard !hasBootstrapped else { return }
+        hasBootstrapped = true
+        await refreshBinaries()
+        clipboardMonitor.startMonitoring { [weak self] candidateURL in
+            guard let self else { return false }
+            if self.urlInput.trimmingCharacters(in: .whitespacesAndNewlines) == candidateURL {
+                return true
+            }
+            return self.queueManager.tasks.contains { $0.url == candidateURL && !$0.status.isFinished }
+        }
+    }
+
+    func refreshBinaries() async {
+        isCheckingBinaries = true
+        binaryStatus = await BinaryLocator.detectStatus(
+            customYtDlpPath: settings.customYtDlpPath,
+            customFfmpegPath: settings.customFfmpegPath
+        )
+        isCheckingBinaries = false
+    }
+
+    /// 独自URLスキーム (`quickdl://download?url=...`) の一括受信ハンドラ
+    func handleIncomingURLs(_ urls: [URL]) {
+        for incoming in urls {
+            handleIncomingURL(incoming)
+        }
+    }
+
+    func handleIncomingURL(_ incoming: URL) {
+        let rawIncoming = incoming.absoluteString
+        let now = Date()
+        if let last = lastHandledSchemeEvent,
+           last.rawURL == rawIncoming,
+           now.timeIntervalSince(last.timestamp) < 1.2 {
+            return
+        }
+        lastHandledSchemeEvent = (rawIncoming, now)
+
+        guard let parsed = URLSchemeRouter.parse(incomingURL: incoming) else {
+            showToast("無効なURLスキームリクエストです")
+            ensureMainWindowVisibleIfNeeded()
+            return
+        }
+
+        let resolvedOptions = parsed.resolveOptions(defaultQuickAudioFormat: settings.quickAudioFormat)
+        clipboardMonitor.markConsumed(parsed.targetURL)
+        activeSection = .queue
+        queueManager.activeFilter = .all
+
+        // プレイリスト選択要求または専用プレイリストURLの場合はメインウィンドウを開いて選択シートを表示
+        if parsed.action == .selectPlaylist || PlaylistService.classifyURL(parsed.targetURL) == .purePlaylist {
+            ensureMainWindowVisible(activateApp: true)
+            urlInput = parsed.targetURL
+            Task {
+                await openPlaylistSelector(urlOverride: parsed.targetURL, preferredOptions: resolvedOptions)
+            }
+            return
+        }
+
+        // 即座にダウンロード開始
+        ensureMainWindowVisibleIfNeeded()
+        _ = queueManager.enqueue(rawURL: parsed.targetURL, options: resolvedOptions)
+        showToast("外部リンクからダウンロードを開始しました (\(resolvedOptions.summaryBadge))")
+    }
+
+    /// URL入力欄で Enter を押した際のアクション（詳細オプション展開中はその設定、折りたたみ時は MP4 4K デフォルト）
+    func submitPrimaryEnterAction() {
+        let activeOptions = isAdvancedOptionsExpanded ? advancedOptions : .defaultVideo4K
+        submitDownloadOrPlaylist(options: activeOptions, urlOverride: nil)
+    }
+
+    func submitQuickVideo(urlOverride: String? = nil) {
+        submitDownloadOrPlaylist(options: .defaultVideo4K, urlOverride: urlOverride)
+    }
+
+    func submitQuickAudio(format: ContainerFormat? = nil, urlOverride: String? = nil) {
+        let targetFormat = format ?? settings.quickAudioFormat
+        submitDownloadOrPlaylist(options: .quickAudio(format: targetFormat), urlOverride: urlOverride)
+    }
+
+    func submitWithAdvancedOptions(urlOverride: String? = nil) {
+        if advancedOptions.hasInvalidTimeRange {
+            validationMessage = "切り抜き時間の形式が正しくありません（例: 00:01:00 〜 00:02:30）。"
+            return
+        }
+        submitDownloadOrPlaylist(options: advancedOptions, urlOverride: urlOverride)
+    }
+
+    func submitDownloadOrPlaylist(options: DownloadOptions, urlOverride: String? = nil) {
+        let rawTarget = (urlOverride ?? urlInput).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !rawTarget.isEmpty else {
+            validationMessage = "URLを入力またはペーストしてください。"
+            return
+        }
+
+        guard DownloadQueueManager.isValidSupportedURL(rawTarget) else {
+            validationMessage = "有効な http:// または https:// のURLを入力してください。"
+            return
+        }
+
+        if PlaylistService.classifyURL(rawTarget) == .purePlaylist {
+            Task {
+                await openPlaylistSelector(urlOverride: rawTarget, preferredOptions: options)
+            }
+            return
+        }
+
+        submitDownload(options: options, urlOverride: urlOverride)
+    }
+
+    func submitDownload(options: DownloadOptions, urlOverride: String? = nil) {
+        let rawTarget = (urlOverride ?? urlInput).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !rawTarget.isEmpty else {
+            validationMessage = "URLを入力またはペーストしてください。"
+            return
+        }
+
+        guard DownloadQueueManager.isValidSupportedURL(rawTarget) else {
+            validationMessage = "有効な http:// または https:// のURLを入力してください。"
+            return
+        }
+
+        validationMessage = nil
+        clipboardMonitor.markConsumed(rawTarget)
+        activeSection = .queue
+        _ = queueManager.enqueue(rawURL: rawTarget, options: options)
+
+        if urlOverride == nil {
+            urlInput = ""
+        }
+    }
+
+    /// 履歴から同じ設定で再ダウンロード
+    func redownloadFromHistory(_ record: HistoryRecord) {
+        clipboardMonitor.markConsumed(record.url)
+        activeSection = .queue
+        queueManager.activeFilter = .all
+        _ = queueManager.enqueue(
+            rawURL: record.url,
+            options: record.options,
+            prefilledTitle: record.title,
+            prefilledUploader: record.uploader,
+            prefilledDuration: record.durationString,
+            prefilledThumbnailURL: record.thumbnailURL
+        )
+        showToast("「\(record.title)」の再ダウンロードを開始しました")
+    }
+
+    /// 履歴からURLをコピー（自己検知バナー抑制付き）
+    func copyURLToClipboard(_ url: String) {
+        clipboardMonitor.markConsumed(url)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(url, forType: .string)
+    }
+
+    func openPlaylistSelector(urlOverride: String? = nil, preferredOptions: DownloadOptions? = nil) async {
+        let rawTarget = (urlOverride ?? urlInput).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !rawTarget.isEmpty else {
+            validationMessage = "プレイリストのURLを入力またはペーストしてください。"
+            return
+        }
+        guard DownloadQueueManager.isValidSupportedURL(rawTarget) else {
+            validationMessage = "有効な http:// または https:// のURLを入力してください。"
+            return
+        }
+        guard let ytDlpPath = BinaryLocator.resolveBinary(
+            named: "yt-dlp",
+            customPath: settings.customYtDlpPath
+        ) else {
+            validationMessage = "yt-dlp が見つかりません。設定画面からパスを確認してください。"
+            return
+        }
+
+        let ffmpegPath = BinaryLocator.resolveBinary(
+            named: "ffmpeg",
+            customPath: settings.customFfmpegPath
+        )
+
+        validationMessage = nil
+        isFetchingPlaylist = true
+        defer { isFetchingPlaylist = false }
+
+        do {
+            let metadata = try await PlaylistService.fetchPlaylist(
+                url: rawTarget,
+                ytDlpPath: ytDlpPath,
+                ffmpegPath: ffmpegPath,
+                cookieBrowser: settings.cookieBrowser,
+                customCookiesFilePath: settings.customCookiesFilePath
+            )
+            playlistInitialOptions = preferredOptions ?? (isAdvancedOptionsExpanded ? advancedOptions : .defaultVideo4K)
+            activePlaylistMetadata = metadata
+            clipboardMonitor.markConsumed(rawTarget)
+        } catch {
+            validationMessage = error.localizedDescription
+        }
+    }
+
+    func confirmPlaylistDownload(selectedEntries: [PlaylistEntry], options: DownloadOptions) {
+        guard !selectedEntries.isEmpty else { return }
+        activeSection = .queue
+        queueManager.enqueuePlaylistEntries(selectedEntries, options: options)
+        if let activeURL = activePlaylistMetadata?.sourceURL,
+           urlInput.trimmingCharacters(in: .whitespacesAndNewlines) == activeURL {
+            urlInput = ""
+        }
+        activePlaylistMetadata = nil
+    }
+
+    func resetAdvancedOptions() {
+        advancedOptions = .defaultVideo4K
+    }
+
+    func pasteFromClipboard() {
+        if let text = NSPasteboard.general.string(forType: .string)?
+            .trimmingCharacters(in: .whitespacesAndNewlines),
+           !text.isEmpty {
+            urlInput = text
+            validationMessage = nil
+            clipboardMonitor.markConsumed(text)
+        }
+    }
+
+    func chooseDownloadDirectory() {
+        let panel = NSOpenPanel()
+        panel.title = "ダウンロード保存先フォルダを選択"
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.canCreateDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.directoryURL = URL(fileURLWithPath: (settings.downloadDirectoryPath as NSString).expandingTildeInPath)
+
+        if panel.runModal() == .OK, let selectedURL = panel.url {
+            settings.downloadDirectoryPath = selectedURL.path
+        }
+    }
+
+    func openDownloadDirectoryInFinder() {
+        let expanded = (settings.downloadDirectoryPath as NSString).expandingTildeInPath
+        NSWorkspace.shared.open(URL(fileURLWithPath: expanded, isDirectory: true))
+    }
+
+    func showToast(_ message: String) {
+        toastDismissTask?.cancel()
+        transientToastMessage = message
+        toastDismissTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(2.8))
+            guard !Task.isCancelled else { return }
+            self?.transientToastMessage = nil
+        }
+    }
+
+    private func hasVisibleMainWindow() -> Bool {
+        NSApplication.shared.windows.contains { window in
+            window.isVisible && window.canBecomeMain && !(window is NSPanel)
+        }
+    }
+
+    private func ensureMainWindowVisible(activateApp: Bool) {
+        if !hasVisibleMainWindow() {
+            requestOpenMainWindow?()
+        }
+        if activateApp {
+            NSApplication.shared.activate(ignoringOtherApps: true)
+        }
+    }
+
+    private func ensureMainWindowVisibleIfNeeded() {
+        // メインウィンドウが閉じられており、かつメニューバーアイコンも非表示の場合はウィンドウを表示する
+        if !hasVisibleMainWindow() && !settings.showMenuBarIcon {
+            requestOpenMainWindow?()
+        }
+    }
+}
