@@ -58,7 +58,7 @@ enum YtDlpOutputParser {
             }
         }
 
-        // 3. [QUICKDL_PROG]percent\tspeed\teta\tdownloaded\ttotal\tstatus
+        // 3. [QUICKDL_PROG]percent\tspeed\teta\tdownloaded_bytes\ttotal_bytes\ttotal_bytes_estimate\tstatus
         if line.hasPrefix(YtDlpCommandBuilder.progressPrefix) {
             let payload = String(line.dropFirst(YtDlpCommandBuilder.progressPrefix.count))
             let parts = payload.components(separatedBy: "\t")
@@ -66,15 +66,31 @@ enum YtDlpOutputParser {
             let percent = parsePercent(parts[safe: 0])
             let speed = cleanMetric(parts[safe: 1])
             let eta = cleanMetric(parts[safe: 2])
-            let downloaded = parts[safe: 3].flatMap { Int64($0.trimmingCharacters(in: .whitespaces)) }
-            let total = parts[safe: 4].flatMap { Int64($0.trimmingCharacters(in: .whitespaces)) }
+            let downloaded = parseByteCount(parts[safe: 3])
+
+            // total_bytes が NA / 未取得の場合は total_bytes_estimate を使用し、両方とも不明なら nil とする
+            let exactTotal = parseByteCount(parts[safe: 4])
+            let estimatedTotal = (parts.count >= 7) ? parseByteCount(parts[safe: 5]) : nil
+            let rawTotal = exactTotal ?? estimatedTotal
+
+            // 合計サイズが取得済みバイト数より極端に小さい等の不整合値やダミー値は nil 扱いとする
+            let validTotal: Int64?
+            if let rawTotal, rawTotal > 0 {
+                if let downloaded, rawTotal < downloaded {
+                    validTotal = nil
+                } else {
+                    validTotal = rawTotal
+                }
+            } else {
+                validTotal = nil
+            }
 
             return .progress(
                 percent: percent,
                 speed: speed,
                 eta: eta,
-                downloadedBytes: (downloaded ?? 0) > 0 ? downloaded : nil,
-                totalBytes: (total ?? 0) > 0 ? total : nil
+                downloadedBytes: downloaded,
+                totalBytes: validTotal
             )
         }
 
@@ -118,14 +134,60 @@ enum YtDlpOutputParser {
             }
         }
 
-        // 8. 標準 [download] 42.1% ... 行のフォールバック
-        if line.hasPrefix("[download]") && line.contains("%") {
+        // 8. 標準 [download] 進捗行のフォールバック（%あり / 合計サイズ不明のバイト数のみ両方対応）
+        if line.hasPrefix("[download]") {
             if let fallback = parseStandardDownloadLine(line) {
                 return fallback
             }
         }
 
         return .log(line)
+    }
+
+    /// 整数・小数バイト文字列、または単位付き文字列 (B, KiB, MiB, GiB, TiB, KB, MB, GB, TB) をバイト数 (Int64) に変換する
+    static func parseByteCount(_ raw: String?) -> Int64? {
+        guard var text = cleanField(raw) else { return nil }
+        if text.hasPrefix("~") {
+            text = String(text.dropFirst()).trimmingCharacters(in: .whitespaces)
+        }
+        guard !text.isEmpty else { return nil }
+        if text.localizedCaseInsensitiveContains("unknown") || text == "N/A" {
+            return nil
+        }
+
+        // 1. 純粋な整数または浮動小数点バイト値（total_bytes_estimate の小数表現を含む）
+        if let exactInt = Int64(text) {
+            return exactInt > 0 ? exactInt : nil
+        }
+        if let floatVal = Double(text), floatVal.isFinite {
+            let rounded = Int64(floatVal.rounded())
+            return rounded > 0 ? rounded : nil
+        }
+
+        // 2. 単位付きサイズ表記 (例: "14.9MiB", "120.00 MiB", "850 KB", "1.2GB", "512B")
+        let unitMultipliers: [(suffix: String, factor: Double)] = [
+            ("tib", pow(1024.0, 4)),
+            ("gib", pow(1024.0, 3)),
+            ("mib", pow(1024.0, 2)),
+            ("kib", 1024.0),
+            ("tb", 1_000_000_000_000.0),
+            ("gb", 1_000_000_000.0),
+            ("mb", 1_000_000.0),
+            ("kb", 1_000.0),
+            ("b", 1.0)
+        ]
+
+        let lower = text.lowercased()
+        for (suffix, factor) in unitMultipliers where lower.hasSuffix(suffix) {
+            let numberPart = String(text.dropLast(suffix.count))
+                .trimmingCharacters(in: .whitespaces)
+            if let value = Double(numberPart), value.isFinite, value > 0 {
+                let bytes = Int64((value * factor).rounded())
+                return bytes > 0 ? bytes : nil
+            }
+        }
+
+        return nil
     }
 
     private static func cleanField(_ raw: String?) -> String? {
@@ -146,22 +208,31 @@ enum YtDlpOutputParser {
     }
 
     private static func parsePercent(_ raw: String?) -> Double? {
-        guard let cleaned = cleanField(raw)?
+        guard let field = cleanField(raw) else { return nil }
+        if field.localizedCaseInsensitiveContains("unknown") || field == "N/A" {
+            return nil
+        }
+        let numeric = field
             .replacingOccurrences(of: "%", with: "")
-            .trimmingCharacters(in: .whitespaces),
-              let number = Double(cleaned) else {
+            .trimmingCharacters(in: .whitespaces)
+        guard let number = Double(numeric), number.isFinite else {
             return nil
         }
         return min(max(number / 100.0, 0.0), 1.0)
     }
 
     private static func parseStandardDownloadLine(_ line: String) -> YtDlpParsedEvent? {
-        // 例: [download]  45.2% of  120.00MiB at   15.20MiB/s ETA 00:04
+        // パターンA: [download]  45.2% of ~120.00MiB at   15.20MiB/s ETA 00:04
+        // パターンB: [download]  14.90MiB at   5.10MiB/s (00:03)
         let tokens = line.split(whereSeparator: \.isWhitespace).map(String.init)
-        guard let pctToken = tokens.first(where: { $0.hasSuffix("%") }),
-              let pct = parsePercent(pctToken) else {
+        guard tokens.count >= 2, tokens[0] == "[download]" else { return nil }
+
+        // Destination / Resuming 等のメッセージ行は除外
+        let second = tokens[1]
+        if second == "Destination:" || second == "Resuming" || second == "Got" || second == "Download" {
             return nil
         }
+
         var speed: String?
         var eta: String?
         if let atIdx = tokens.firstIndex(of: "at"), atIdx + 1 < tokens.count {
@@ -170,7 +241,41 @@ enum YtDlpOutputParser {
         if let etaIdx = tokens.firstIndex(of: "ETA"), etaIdx + 1 < tokens.count {
             eta = cleanMetric(tokens[etaIdx + 1])
         }
-        return .progress(percent: pct, speed: speed, eta: eta, downloadedBytes: nil, totalBytes: nil)
+
+        if let pctToken = tokens.first(where: { $0.hasSuffix("%") }),
+           let pct = parsePercent(pctToken) {
+            var totalBytes: Int64?
+            if let ofIdx = tokens.firstIndex(of: "of"), ofIdx + 1 < tokens.count {
+                totalBytes = parseByteCount(tokens[ofIdx + 1])
+            }
+            let downloadedBytes: Int64?
+            if let totalBytes {
+                let estimatedDownloaded = Int64((Double(totalBytes) * pct).rounded())
+                downloadedBytes = estimatedDownloaded > 0 ? estimatedDownloaded : nil
+            } else {
+                downloadedBytes = nil
+            }
+            return .progress(
+                percent: pct,
+                speed: speed,
+                eta: eta,
+                downloadedBytes: downloadedBytes,
+                totalBytes: totalBytes
+            )
+        }
+
+        // 合計サイズ不明のダウンロード中行: [download] 14.90MiB at 5.10MiB/s ...
+        if let dlBytes = parseByteCount(second) {
+            return .progress(
+                percent: nil,
+                speed: speed,
+                eta: eta,
+                downloadedBytes: dlBytes,
+                totalBytes: nil
+            )
+        }
+
+        return nil
     }
 }
 

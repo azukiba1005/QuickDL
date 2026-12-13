@@ -2,31 +2,52 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
+enum SettingsTab: String, CaseIterable, Identifiable {
+    case general = "一般"
+    case cookie = "Cookie"
+    case tools = "ツール"
+
+    var id: String { rawValue }
+}
+
 struct QuickSettingsSheet: View {
     @Bindable var appState: AppState
     let isStandaloneWindow: Bool
     @Environment(\.dismiss) private var dismiss
+    @State private var selectedTab: SettingsTab = .general
 
     var body: some View {
         @Bindable var settings = appState.settings
         VStack(spacing: 0) {
-            TabView {
-                generalTab(settings: settings)
-                    .tabItem {
-                        Label("一般", systemImage: "gearshape")
+            // 上部セグメントナビゲーション（TabViewのタブ潰れを防ぎ、十分な横幅で全タブ名を表示）
+            HStack {
+                Spacer()
+                Picker("", selection: $selectedTab) {
+                    ForEach(SettingsTab.allCases) { tab in
+                        Text(tab.rawValue).tag(tab)
                     }
-
-                cookieTab(settings: settings)
-                    .tabItem {
-                        Label("Cookie・認証", systemImage: "key.fill")
-                    }
-
-                toolsTab(settings: settings)
-                    .tabItem {
-                        Label("ツール", systemImage: "terminal")
-                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(width: 340)
+                Spacer()
             }
-            .padding(.top, 8)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 12)
+
+            Divider()
+
+            Group {
+                switch selectedTab {
+                case .general:
+                    generalTab(settings: settings)
+                case .cookie:
+                    cookieTab(settings: settings)
+                case .tools:
+                    toolsTab(settings: settings)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
 
             if !isStandaloneWindow {
                 Divider()
@@ -44,7 +65,12 @@ struct QuickSettingsSheet: View {
                 .padding(14)
             }
         }
-        .frame(width: 560, height: isStandaloneWindow ? 470 : 520)
+        .frame(
+            minWidth: 620,
+            idealWidth: 640,
+            minHeight: 490,
+            idealHeight: isStandaloneWindow ? 500 : 540
+        )
     }
 
     private func generalTab(settings: AppSettings) -> some View {

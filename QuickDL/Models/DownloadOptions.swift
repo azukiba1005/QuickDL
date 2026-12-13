@@ -108,28 +108,40 @@ enum VideoResolution: String, Codable, CaseIterable, Identifiable, Sendable {
 }
 
 enum VideoCodecPreference: String, Codable, CaseIterable, Identifiable, Sendable {
-    case auto
-    case h264
-    case vp9
-    case av1
+    case quickTimeCompatible = "quicktime"
+    case h264 = "h264"
+    case hevc = "hevc"
+    case av1 = "av1"
+    case vp9 = "vp9"
+    case autoHighRes = "auto"
 
     var id: String { rawValue }
 
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        let raw = (try? container.decode(String.self)) ?? "quicktime"
+        self = VideoCodecPreference(rawValue: raw) ?? .quickTimeCompatible
+    }
+
     var displayName: String {
         switch self {
-        case .auto: return "自動（高画質優先）"
-        case .h264: return "H.264（編集ソフト互換重視）"
-        case .vp9: return "VP9"
-        case .av1: return "AV1"
+        case .quickTimeCompatible: return "QuickTime互換 (H.264/AAC優先)"
+        case .h264: return "H.264 (avc1) 固定優先"
+        case .hevc: return "HEVC (hvc1 / H.265) 優先"
+        case .av1: return "AV1 優先 (4K対応)"
+        case .vp9: return "VP9 優先 (4K対応)"
+        case .autoHighRes: return "解像度最優先 (VP9/AV1含む)"
         }
     }
 
     var shortBadge: String? {
         switch self {
-        case .auto: return nil
+        case .quickTimeCompatible: return nil
         case .h264: return "H.264"
-        case .vp9: return "VP9"
+        case .hevc: return "HEVC"
         case .av1: return "AV1"
+        case .vp9: return "VP9"
+        case .autoHighRes: return "高解像度優先"
         }
     }
 }
@@ -202,7 +214,7 @@ struct DownloadOptions: Codable, Equatable, Sendable {
         mode: MediaMode = .video,
         container: ContainerFormat = .mp4,
         resolution: VideoResolution = .r2160p,
-        videoCodec: VideoCodecPreference = .auto,
+        videoCodec: VideoCodecPreference = .quickTimeCompatible,
         isTimeRangeEnabled: Bool = false,
         startTime: String = "",
         endTime: String = "",
@@ -235,7 +247,7 @@ struct DownloadOptions: Codable, Equatable, Sendable {
         self.container = decodedContainer
         self.mode = decodedContainer.isAudioOnly ? .audioOnly : decodedMode
         self.resolution = try c.decodeIfPresent(VideoResolution.self, forKey: .resolution) ?? .r2160p
-        self.videoCodec = try c.decodeIfPresent(VideoCodecPreference.self, forKey: .videoCodec) ?? .auto
+        self.videoCodec = try c.decodeIfPresent(VideoCodecPreference.self, forKey: .videoCodec) ?? .quickTimeCompatible
         self.isTimeRangeEnabled = try c.decodeIfPresent(Bool.self, forKey: .isTimeRangeEnabled) ?? false
         self.startTime = try c.decodeIfPresent(String.self, forKey: .startTime) ?? ""
         self.endTime = try c.decodeIfPresent(String.self, forKey: .endTime) ?? ""
@@ -251,7 +263,7 @@ struct DownloadOptions: Codable, Equatable, Sendable {
         mode: .video,
         container: .mp4,
         resolution: .r2160p,
-        videoCodec: .auto,
+        videoCodec: .quickTimeCompatible,
         embedThumbnail: false,
         embedChapters: true
     )
@@ -262,7 +274,7 @@ struct DownloadOptions: Codable, Equatable, Sendable {
             mode: .audioOnly,
             container: resolvedFormat,
             resolution: .best,
-            videoCodec: .auto,
+            videoCodec: .quickTimeCompatible,
             embedThumbnail: true,
             embedChapters: true
         )
@@ -303,7 +315,6 @@ struct DownloadOptions: Codable, Equatable, Sendable {
         if allowZeroShorthand && text == "0" { return true }
         if allowInf && text == "inf" { return true }
 
-        // HH:MM:SS(.ms), MM:SS(.ms), または秒数 SS(.ms) を許可
         let parts = text.split(separator: ":", omittingEmptySubsequences: false)
         guard (1...3).contains(parts.count) else { return false }
 

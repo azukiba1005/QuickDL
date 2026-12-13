@@ -79,7 +79,8 @@ struct AdvancedOptionsView: View {
                         }
                         .labelsHidden()
                         .controlSize(.small)
-                        .frame(width: 215)
+                        .frame(minWidth: 235)
+                        .fixedSize()
                     }
 
                     Spacer()

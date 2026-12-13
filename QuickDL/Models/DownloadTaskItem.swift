@@ -61,10 +61,11 @@ final class DownloadTaskItem: Identifiable {
 
     var status: DownloadTaskStatus = .queued
     var progress: Double = 0.0
+    var isProgressIndeterminate: Bool = false
     var speedText: String = ""
     var etaText: String = ""
-    var downloadedBytes: Int64 = 0
-    var totalBytes: Int64 = 0
+    var downloadedBytes: Int64? = nil
+    var totalBytes: Int64? = nil
     var postProcessorName: String?
 
     var destinationFilePath: String?
@@ -110,15 +111,19 @@ final class DownloadTaskItem: Identifiable {
     }
 
     var formattedByteProgress: String? {
-        guard downloadedBytes > 0 else { return nil }
-        let formatter = ByteCountFormatter()
-        formatter.allowedUnits = [.useKB, .useMB, .useGB]
-        formatter.countStyle = .file
-        let downloaded = formatter.string(fromByteCount: downloadedBytes)
-        if totalBytes > 0 {
-            let total = formatter.string(fromByteCount: totalBytes)
+        guard let downloadedBytes, downloadedBytes > 0 else { return nil }
+        let downloaded = Self.formatByteCount(downloadedBytes)
+        if let totalBytes, totalBytes > 0, totalBytes >= downloadedBytes {
+            let total = Self.formatByteCount(totalBytes)
             return "\(downloaded) / \(total)"
         }
         return downloaded
+    }
+
+    nonisolated static func formatByteCount(_ bytes: Int64) -> String {
+        let formatter = ByteCountFormatter()
+        formatter.allowedUnits = [.useBytes, .useKB, .useMB, .useGB]
+        formatter.countStyle = .file
+        return formatter.string(fromByteCount: bytes)
     }
 }

@@ -157,6 +157,9 @@ final class DownloadQueueManager {
         guard activeRunners[taskID] == nil else { return }
         item.status = .queued
         item.progress = 0.0
+        item.isProgressIndeterminate = false
+        item.downloadedBytes = nil
+        item.totalBytes = nil
         item.speedText = ""
         item.etaText = ""
         item.errorMessage = nil
@@ -316,22 +319,25 @@ final class DownloadQueueManager {
             if item.status == .fetchingInfo || item.status == .queued {
                 item.status = .downloading
             }
+            // yt-dlp の _percent_str を直接反映し、取得不可（合計サイズ不明）の場合は不定進捗とする
             if let percent {
-                item.progress = max(item.progress, percent)
+                item.progress = percent
+                item.isProgressIndeterminate = false
+            } else {
+                item.isProgressIndeterminate = (totalBytes == nil)
             }
             item.speedText = speed ?? ""
             item.etaText = eta ?? ""
             if let downloadedBytes {
                 item.downloadedBytes = downloadedBytes
             }
-            if let totalBytes {
-                item.totalBytes = totalBytes
-            }
+            // 合計サイズが不明なストリームでは nil として保持し、古いストリームの値が残らないようにする
+            item.totalBytes = totalBytes
 
         case let .postProcessing(processor):
             item.status = .postProcessing
             item.postProcessorName = processor
-            item.progress = max(item.progress, 0.99)
+            item.isProgressIndeterminate = true
             item.speedText = ""
             item.etaText = ""
 
@@ -378,6 +384,7 @@ final class DownloadQueueManager {
         }
 
         if result.exitCode == 0 {
+            item.isProgressIndeterminate = false
             item.progress = 1.0
             item.status = .completed
             historyStore?.recordCompletion(from: item)

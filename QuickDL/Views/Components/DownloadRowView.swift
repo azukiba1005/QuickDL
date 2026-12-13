@@ -125,15 +125,23 @@ struct DownloadRowView: View {
 
         case .downloading, .paused, .queued:
             VStack(alignment: .leading, spacing: 3) {
-                ProgressView(value: task.progress, total: 1.0)
-                    .progressViewStyle(.linear)
-                    .tint(task.status == .paused ? .orange : .accentColor)
-                    .controlSize(.small)
+                if task.status == .downloading && task.isProgressIndeterminate {
+                    ProgressView()
+                        .progressViewStyle(.linear)
+                        .controlSize(.small)
+                } else {
+                    ProgressView(value: task.progress, total: 1.0)
+                        .progressViewStyle(.linear)
+                        .tint(task.status == .paused ? .orange : .accentColor)
+                        .controlSize(.small)
+                }
 
                 HStack(spacing: 10) {
-                    Text(String(format: "%.1f%%", task.progress * 100))
-                        .font(.caption2.weight(.semibold))
-                        .monospacedDigit()
+                    if !task.isProgressIndeterminate {
+                        Text(String(format: "%.1f%%", task.progress * 100))
+                            .font(.caption2.weight(.semibold))
+                            .monospacedDigit()
+                    }
 
                     if let bytes = task.formattedByteProgress {
                         Text(bytes)

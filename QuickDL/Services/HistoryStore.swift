@@ -48,10 +48,10 @@ final class HistoryStore {
            fileType == .typeRegular,
            let num = attrs[.size] as? NSNumber {
             detectedSize = num.int64Value
-        } else if task.totalBytes > 0 {
-            detectedSize = task.totalBytes
-        } else if task.downloadedBytes > 0 {
-            detectedSize = task.downloadedBytes
+        } else if let totalBytes = task.totalBytes, totalBytes > 0 {
+            detectedSize = totalBytes
+        } else if let downloadedBytes = task.downloadedBytes, downloadedBytes > 0 {
+            detectedSize = downloadedBytes
         }
 
         let entry = HistoryRecord(
