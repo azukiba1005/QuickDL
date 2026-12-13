@@ -32,6 +32,19 @@ targets:
           - "Resources/QuickDL.entitlements"
     info:
       path: QuickDL/Resources/Info.plist
+      properties:
+        CFBundleDisplayName: "$(APP_DISPLAY_NAME)"
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        LSApplicationCategoryType: public.app-category.utilities
+        NSHighResolutionCapable: true
+        QuickDLAppDisplayName: "$(APP_DISPLAY_NAME)"
+        QuickDLURLScheme: "$(APP_URL_SCHEME)"
+        CFBundleURLTypes:
+          - CFBundleTypeRole: Viewer
+            CFBundleURLName: "$(PRODUCT_BUNDLE_IDENTIFIER).urlscheme"
+            CFBundleURLSchemes:
+              - "$(APP_URL_SCHEME)"
     entitlements:
       path: QuickDL/Resources/QuickDL.entitlements
     settings:
