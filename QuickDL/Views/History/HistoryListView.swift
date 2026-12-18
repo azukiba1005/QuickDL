@@ -35,9 +35,9 @@ struct HistoryListView: View {
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 7)
-                .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 11))
+                .adaptiveGlass(variant: .regular, shape: .rect(cornerRadius: 11), interactive: true)
 
-                GlassEffectContainer(spacing: 4) {
+                AdaptiveGlassContainer(spacing: 4) {
                     HStack(spacing: 4) {
                         ForEach(HistoryMediaFilter.allCases) { filter in
                             let isSelected = historyStore.mediaFilter == filter
@@ -48,7 +48,7 @@ struct HistoryListView: View {
                                     .font(.caption.weight(isSelected ? .semibold : .regular))
                                     .padding(.horizontal, 6)
                             }
-                            .buttonStyle(.glass)
+                            .adaptiveGlassButton()
                             .tint(isSelected ? .accentColor : nil)
                             .controlSize(.small)
                         }
@@ -62,7 +62,7 @@ struct HistoryListView: View {
                         Label("全消去", systemImage: "trash")
                             .font(.caption)
                     }
-                    .buttonStyle(.glass)
+                    .adaptiveGlassButton()
                     .controlSize(.small)
                     .help("保存されているダウンロード履歴をすべて消去します（保存済みファイルは削除されません）")
                 }
@@ -139,6 +139,6 @@ struct HistoryListView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(24)
-        .glassEffect(.clear, in: .rect(cornerRadius: 16))
+        .adaptiveGlass(variant: .clear, shape: .rect(cornerRadius: 16))
     }
 }

@@ -199,7 +199,7 @@ struct AdvancedOptionsView: View {
                     )
                     .font(.caption.weight(.medium))
                 }
-                .buttonStyle(.glass)
+                .adaptiveGlassButton()
                 .controlSize(.small)
                 .disabled(appState.isFetchingPlaylist)
                 .help("URLに含まれる複数動画を取得し、チェックボックスで個別選択します")
@@ -211,7 +211,7 @@ struct AdvancedOptionsView: View {
                         Text("リセット")
                             .font(.caption)
                     }
-                    .buttonStyle(.glass)
+                    .adaptiveGlassButton()
                     .controlSize(.small)
                 }
 
@@ -222,12 +222,12 @@ struct AdvancedOptionsView: View {
                         .font(.caption.weight(.semibold))
                         .padding(.horizontal, 4)
                 }
-                .buttonStyle(.glassProminent)
+                .adaptiveGlassButton(prominent: true)
                 .controlSize(.regular)
             }
         }
         .padding(14)
-        .glassEffect(.regular, in: .rect(cornerRadius: 14))
+        .adaptiveGlass(variant: .regular, shape: .rect(cornerRadius: 14))
     }
 
     private func containerButton(_ format: ContainerFormat) -> some View {
@@ -240,7 +240,7 @@ struct AdvancedOptionsView: View {
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
         }
-        .buttonStyle(.glass)
+        .adaptiveGlassButton()
         .tint(isSelected ? .accentColor : nil)
         .controlSize(.small)
     }

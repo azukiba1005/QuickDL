@@ -11,7 +11,8 @@ struct MainWindowView: View {
             ambientBackground
 
             VStack(spacing: 12) {
-                if !appState.isCheckingBinaries && !appState.binaryStatus.isReady {
+                if (!appState.isCheckingBinaries && !appState.binaryStatus.isReady)
+                    || (appState.toolInstaller.isInstalling && appState.toolInstaller.isInitialAutoSetup) {
                     DependencyBannerView(appState: appState)
                         .transition(.move(edge: .top).combined(with: .opacity))
                 }
@@ -68,7 +69,7 @@ struct MainWindowView: View {
         }
         .animation(.snappy(duration: 0.22), value: appState.transientToastMessage)
         .frame(minWidth: 720, minHeight: 500)
-        .containerBackground(.ultraThinMaterial, for: .window)
+        .adaptiveWindowContainerBackground()
         .onAppear {
             appState.requestOpenMainWindow = {
                 openWindow(id: "main")
@@ -118,6 +119,9 @@ struct MainWindowView: View {
                 }
             )
         }
+        .sheet(item: $appState.activeUpdateRelease) { release in
+            UpdatePromptSheet(appState: appState, release: release)
+        }
         .onDrop(of: [.url, .plainText], isTargeted: $isDropTargeted) { providers in
             handleDrop(providers: providers)
         }
@@ -125,7 +129,7 @@ struct MainWindowView: View {
 
     private var workspaceSectionSwitcher: some View {
         HStack(spacing: 10) {
-            GlassEffectContainer(spacing: 6) {
+            AdaptiveGlassContainer(spacing: 6) {
                 HStack(spacing: 6) {
                     ForEach(MainWorkspaceSection.allCases) { section in
                         let isSelected = appState.activeSection == section
@@ -152,7 +156,7 @@ struct MainWindowView: View {
                             .padding(.horizontal, 8)
                             .padding(.vertical, 2)
                         }
-                        .buttonStyle(.glass)
+                        .adaptiveGlassButton()
                         .tint(isSelected ? .accentColor : nil)
                         .controlSize(.regular)
                     }
@@ -182,7 +186,7 @@ struct MainWindowView: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
-        .glassEffect(.regular, in: .capsule)
+        .adaptiveGlass(variant: .regular, shape: .capsule)
         .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
         .allowsHitTesting(false)
     }
@@ -229,7 +233,7 @@ struct MainWindowView: View {
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 4)
-            .glassEffect(.regular, in: .capsule)
+            .adaptiveGlass(variant: .regular, shape: .capsule)
         }
     }
 

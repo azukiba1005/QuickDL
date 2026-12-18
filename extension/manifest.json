@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "QuickDL — Instant Downloader Bridge",
   "short_name": "QuickDL",
-  "version": "1.0.0",
-  "description": "ツールバーのワンクリックまたは右クリックメニューから Mac アプリ QuickDL へ URL を送り、即座にダウンロードを開始します。",
+  "version": "1.1.0",
+  "description": "ツールバーのワンクリックまたは右クリックメニューから Mac アプリ QuickDL へ URL とログイン済み Cookie を送り、即座にダウンロードを開始します。",
   "icons": {
     "16": "icons/icon16.png",
     "32": "icons/icon32.png",
@@ -31,8 +31,12 @@
   "permissions": [
     "activeTab",
     "contextMenus",
+    "cookies",
     "scripting",
     "storage"
+  ],
+  "host_permissions": [
+    "<all_urls>"
   ],
   "browser_specific_settings": {
     "gecko": {

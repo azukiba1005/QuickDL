@@ -43,12 +43,12 @@ struct MenuBarPopoverView: View {
                 } label: {
                     Image(systemName: "doc.on.clipboard")
                 }
-                .buttonStyle(.glass)
+                .adaptiveGlassButton()
                 .controlSize(.small)
                 .help("クリップボードから貼り付け")
             }
 
-            GlassEffectContainer(spacing: 6) {
+            AdaptiveGlassContainer(spacing: 6) {
                 HStack(spacing: 6) {
                     Button {
                         triggerQuickDownload(audioOnly: false)
@@ -57,7 +57,7 @@ struct MenuBarPopoverView: View {
                             .font(.caption.weight(.semibold))
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.glassProminent)
+                    .adaptiveGlassButton(prominent: true)
                     .controlSize(.small)
 
                     Button {
@@ -67,7 +67,7 @@ struct MenuBarPopoverView: View {
                             .font(.caption.weight(.medium))
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.glass)
+                    .adaptiveGlassButton()
                     .controlSize(.small)
                 }
             }
@@ -100,7 +100,7 @@ struct MenuBarPopoverView: View {
                     Label("メイン画面", systemImage: "macwindow")
                         .font(.caption.weight(.medium))
                 }
-                .buttonStyle(.glass)
+                .adaptiveGlassButton()
                 .controlSize(.small)
 
                 Button {
@@ -110,7 +110,7 @@ struct MenuBarPopoverView: View {
                     Label("履歴", systemImage: "clock.arrow.circlepath")
                         .font(.caption)
                 }
-                .buttonStyle(.glass)
+                .adaptiveGlassButton()
                 .controlSize(.small)
                 .help("ダウンロード履歴を開く")
 
@@ -119,9 +119,21 @@ struct MenuBarPopoverView: View {
                 } label: {
                     Image(systemName: "folder")
                 }
-                .buttonStyle(.glass)
+                .adaptiveGlassButton()
                 .controlSize(.small)
                 .help("保存先フォルダを開く")
+
+                Button {
+                    Task {
+                        await appState.checkForUpdates(userInitiated: true)
+                    }
+                } label: {
+                    Image(systemName: "arrow.triangle.2.circlepath")
+                }
+                .adaptiveGlassButton()
+                .controlSize(.small)
+                .disabled(appState.isCheckingForUpdates)
+                .help("アップデートを確認…")
 
                 Spacer()
 

@@ -30,7 +30,7 @@ struct DownloadRowView: View {
             actionButtons
         }
         .padding(12)
-        .glassEffect(.regular, in: .rect(cornerRadius: 14))
+        .adaptiveGlass(variant: .regular, shape: .rect(cornerRadius: 14))
     }
 
     private var thumbnailView: some View {
@@ -229,7 +229,7 @@ struct DownloadRowView: View {
     }
 
     private var actionButtons: some View {
-        GlassEffectContainer(spacing: 6) {
+        AdaptiveGlassContainer(spacing: 6) {
             HStack(spacing: 6) {
                 switch task.status {
                 case .queued, .fetchingInfo, .downloading, .postProcessing:
@@ -238,7 +238,7 @@ struct DownloadRowView: View {
                     } label: {
                         Image(systemName: "pause.fill")
                     }
-                    .buttonStyle(.glass)
+                    .adaptiveGlassButton()
                     .controlSize(.small)
                     .help("一時停止")
 
@@ -247,7 +247,7 @@ struct DownloadRowView: View {
                     } label: {
                         Image(systemName: "xmark")
                     }
-                    .buttonStyle(.glass)
+                    .adaptiveGlassButton()
                     .controlSize(.small)
                     .help("キャンセル")
 
@@ -257,7 +257,7 @@ struct DownloadRowView: View {
                     } label: {
                         Image(systemName: "play.fill")
                     }
-                    .buttonStyle(.glassProminent)
+                    .adaptiveGlassButton(prominent: true)
                     .controlSize(.small)
                     .help("再開")
 
@@ -266,7 +266,7 @@ struct DownloadRowView: View {
                     } label: {
                         Image(systemName: "xmark")
                     }
-                    .buttonStyle(.glass)
+                    .adaptiveGlassButton()
                     .controlSize(.small)
                     .help("キャンセル")
 
@@ -277,7 +277,7 @@ struct DownloadRowView: View {
                         Label("Finderで表示", systemImage: "folder.fill")
                             .labelStyle(.iconOnly)
                     }
-                    .buttonStyle(.glassProminent)
+                    .adaptiveGlassButton(prominent: true)
                     .controlSize(.small)
                     .help("Finderで表示")
 
@@ -286,7 +286,7 @@ struct DownloadRowView: View {
                     } label: {
                         Image(systemName: "play.fill")
                     }
-                    .buttonStyle(.glass)
+                    .adaptiveGlassButton()
                     .controlSize(.small)
                     .help("ファイルを開く")
 
@@ -295,7 +295,7 @@ struct DownloadRowView: View {
                     } label: {
                         Image(systemName: "xmark")
                     }
-                    .buttonStyle(.glass)
+                    .adaptiveGlassButton()
                     .controlSize(.small)
                     .help("リストから削除")
 
@@ -305,7 +305,7 @@ struct DownloadRowView: View {
                     } label: {
                         Image(systemName: "arrow.clockwise")
                     }
-                    .buttonStyle(.glassProminent)
+                    .adaptiveGlassButton(prominent: true)
                     .controlSize(.small)
                     .help("再試行")
 
@@ -314,7 +314,7 @@ struct DownloadRowView: View {
                     } label: {
                         Image(systemName: "trash")
                     }
-                    .buttonStyle(.glass)
+                    .adaptiveGlassButton()
                     .controlSize(.small)
                     .help("リストから削除")
                 }

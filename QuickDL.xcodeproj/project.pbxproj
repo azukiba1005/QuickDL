@@ -16,8 +16,10 @@
 		19E3F652DB67A72EF3EE2E3C /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A63E698CC6B157F463880A9 /* AppState.swift */; };
 		2785FA3EF327E18604C09661 /* URLSchemeRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 385F29E110A6986A7DFA1E89 /* URLSchemeRouter.swift */; };
 		42094292B76DD9A675748135 /* DownloadQueueListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB19022EE7EA35BF87961BC1 /* DownloadQueueListView.swift */; };
+		4448337658BFEA9EECC15A31 /* UpdatePromptSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEFA36562C764CEA823D7BE5 /* UpdatePromptSheet.swift */; };
 		50978DB3429E01CCA1CCDB8C /* HistoryRowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3EA850333929ED83B5B977C1 /* HistoryRowView.swift */; };
 		5126991BCA0E9311458B7F1B /* ClipboardMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0336BEA6F1F33A7DE4A10F2 /* ClipboardMonitor.swift */; };
+		52427A82802AE456F6DB74F5 /* FeatureExpansionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63AD61B7F80F8989B651D3C5 /* FeatureExpansionTests.swift */; };
 		57A36E5FC725A2BD3FC0536A /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8DDCBE90C3DCD9CAC261B261 /* AppSettings.swift */; };
 		69077E4B109B8A6B826359C4 /* DownloadRowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F5062F3CE040460ECDF87D3 /* DownloadRowView.swift */; };
 		729CD4F774E69201701FD484 /* PlaylistSelectionSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9DE33584C0B2F7A40550B2E6 /* PlaylistSelectionSheet.swift */; };
@@ -25,18 +27,24 @@
 		7BAED8C7C84DFF9A0D8C7627 /* DownloadOptions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76CE13D4EA4DD883135481BB /* DownloadOptions.swift */; };
 		7F1A832EA1B88EDD15847843 /* QuickDLApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF09C4416BDB9CF46F6CB958 /* QuickDLApp.swift */; };
 		8C6792073162E13FD6830CB5 /* DownloadTaskItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05501A30B22227302A954CA5 /* DownloadTaskItem.swift */; };
+		8C6D2AB7E54403E68DE8E314 /* ManagedToolInstaller.swift in Sources */ = {isa = PBXBuildFile; fileRef = 827C69AD1B7739D92B3E9BA5 /* ManagedToolInstaller.swift */; };
 		8FC45D81AC1FAC55E827999B /* HistoryListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A8A75FE370AE91F63814A6C /* HistoryListView.swift */; };
 		928FD20C6B795254585E774B /* BinaryLocator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CAA972EA88D22718E18C4CF /* BinaryLocator.swift */; };
+		9409A2B61B8695BB4601253C /* AppUpdater.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73941EC76213499CA8EA7637 /* AppUpdater.swift */; };
+		9EAA2505E8D7DAE3DFF59566 /* UpdateChecker.swift in Sources */ = {isa = PBXBuildFile; fileRef = C90AE0FF9EAC8CBE18EFD120 /* UpdateChecker.swift */; };
 		A34A0E85FF78E3679C66BDAF /* CookieArgumentResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D61BF106AD002AD000CABB8 /* CookieArgumentResolver.swift */; };
 		A5561301350B184C700F6A77 /* MainWindowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42D0F37559CA1A46B3E14EA6 /* MainWindowView.swift */; };
 		A7F03A119364920E75B825D1 /* YtDlpOutputParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91788A3FA02D5CFCCBCB6E56 /* YtDlpOutputParser.swift */; };
 		ACE67EB7F322CC044743DB53 /* CookieBrowser.swift in Sources */ = {isa = PBXBuildFile; fileRef = D03E25FB910DE57468CE53A4 /* CookieBrowser.swift */; };
 		B0A224E16BACD22D304C28DB /* AppConstants.swift in Sources */ = {isa = PBXBuildFile; fileRef = 763340F8EDF1149EACFDDBAE /* AppConstants.swift */; };
+		B34720E81D6F9AB23A37E598 /* ExtensionCookieStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BF9B4B14C12F255824A53C5 /* ExtensionCookieStore.swift */; };
+		C579903E7A2DB26DED954A88 /* LocalExtensionBridgeServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64BA1F3547305468ECCB171C /* LocalExtensionBridgeServer.swift */; };
 		CD41B3C46BC5E2F3E1E42704 /* AdvancedOptionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEF06C7B5A922E0D5A09F520 /* AdvancedOptionsView.swift */; };
 		DD11D4368424EE38BC7873B7 /* DependencyBannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D9E176235A880197691A4E6 /* DependencyBannerView.swift */; };
 		E12DDB24C91FBA8685245353 /* URLInputBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AD136E3116B11495045D2AC /* URLInputBarView.swift */; };
 		ED73B4C4E0BE4466E7F47100 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 98977EE5C4D9E17E1F54AE87 /* Assets.xcassets */; };
 		EF178DB8A7A5830DA45006B5 /* YtDlpCommandBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04CE427BF246481916F96CF9 /* YtDlpCommandBuilder.swift */; };
+		EFB278B72B5C6F86D341A5AD /* GlassCompatibility.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4600CE92E6C1822176E1B33 /* GlassCompatibility.swift */; };
 		F645D7C7100B7B90B6DEAF0E /* MenuBarPopoverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE0E87B40EA9EF3B87CD103 /* MenuBarPopoverView.swift */; };
 		F6C963BFDE6F3A2793832DDA /* PlaylistService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B87AEEB8E4914854AFAEF02E /* PlaylistService.swift */; };
 		F9A0BFFEE4D13AAE8D1CB1F1 /* HistoryRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8A7092028BC36D40DA2B562 /* HistoryRecord.swift */; };
@@ -69,10 +77,15 @@
 		5A63E698CC6B157F463880A9 /* AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppState.swift; sourceTree = "<group>"; };
 		5AD136E3116B11495045D2AC /* URLInputBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = URLInputBarView.swift; sourceTree = "<group>"; };
 		5D61BF106AD002AD000CABB8 /* CookieArgumentResolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookieArgumentResolver.swift; sourceTree = "<group>"; };
+		63AD61B7F80F8989B651D3C5 /* FeatureExpansionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeatureExpansionTests.swift; sourceTree = "<group>"; };
+		64BA1F3547305468ECCB171C /* LocalExtensionBridgeServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalExtensionBridgeServer.swift; sourceTree = "<group>"; };
 		71E9868CB896B071BE1CB75B /* ClipboardBannerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardBannerView.swift; sourceTree = "<group>"; };
+		73941EC76213499CA8EA7637 /* AppUpdater.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppUpdater.swift; sourceTree = "<group>"; };
 		763340F8EDF1149EACFDDBAE /* AppConstants.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppConstants.swift; sourceTree = "<group>"; };
 		76CE13D4EA4DD883135481BB /* DownloadOptions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadOptions.swift; sourceTree = "<group>"; };
+		7BF9B4B14C12F255824A53C5 /* ExtensionCookieStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExtensionCookieStore.swift; sourceTree = "<group>"; };
 		7F7B79047B54DCE096C5DD96 /* HistoryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryStore.swift; sourceTree = "<group>"; };
+		827C69AD1B7739D92B3E9BA5 /* ManagedToolInstaller.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManagedToolInstaller.swift; sourceTree = "<group>"; };
 		8B9F7D72F7693723EBA913EF /* YtDlpEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YtDlpEngineTests.swift; sourceTree = "<group>"; };
 		8DDCBE90C3DCD9CAC261B261 /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
 		91788A3FA02D5CFCCBCB6E56 /* YtDlpOutputParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YtDlpOutputParser.swift; sourceTree = "<group>"; };
@@ -80,8 +93,11 @@
 		9D9E176235A880197691A4E6 /* DependencyBannerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DependencyBannerView.swift; sourceTree = "<group>"; };
 		9DE33584C0B2F7A40550B2E6 /* PlaylistSelectionSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaylistSelectionSheet.swift; sourceTree = "<group>"; };
 		9F5062F3CE040460ECDF87D3 /* DownloadRowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadRowView.swift; sourceTree = "<group>"; };
+		AEFA36562C764CEA823D7BE5 /* UpdatePromptSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdatePromptSheet.swift; sourceTree = "<group>"; };
+		B4600CE92E6C1822176E1B33 /* GlassCompatibility.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlassCompatibility.swift; sourceTree = "<group>"; };
 		B87AEEB8E4914854AFAEF02E /* PlaylistService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaylistService.swift; sourceTree = "<group>"; };
 		B8A7092028BC36D40DA2B562 /* HistoryRecord.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryRecord.swift; sourceTree = "<group>"; };
+		C90AE0FF9EAC8CBE18EFD120 /* UpdateChecker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateChecker.swift; sourceTree = "<group>"; };
 		CB19022EE7EA35BF87961BC1 /* DownloadQueueListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadQueueListView.swift; sourceTree = "<group>"; };
 		CF09C4416BDB9CF46F6CB958 /* QuickDLApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickDLApp.swift; sourceTree = "<group>"; };
 		D03E25FB910DE57468CE53A4 /* CookieBrowser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookieBrowser.swift; sourceTree = "<group>"; };
@@ -128,6 +144,23 @@
 			path = History;
 			sourceTree = "<group>";
 		};
+		26546945D6AFCFD518A982EA /* Styles */ = {
+			isa = PBXGroup;
+			children = (
+				B4600CE92E6C1822176E1B33 /* GlassCompatibility.swift */,
+			);
+			path = Styles;
+			sourceTree = "<group>";
+		};
+		2E2596CF1D37E284795401A3 /* Update */ = {
+			isa = PBXGroup;
+			children = (
+				73941EC76213499CA8EA7637 /* AppUpdater.swift */,
+				C90AE0FF9EAC8CBE18EFD120 /* UpdateChecker.swift */,
+			);
+			path = Update;
+			sourceTree = "<group>";
+		};
 		3724A6F6BF93E37497821E6C = {
 			isa = PBXGroup;
 			children = (
@@ -145,12 +178,16 @@
 				E0336BEA6F1F33A7DE4A10F2 /* ClipboardMonitor.swift */,
 				5D61BF106AD002AD000CABB8 /* CookieArgumentResolver.swift */,
 				F5F1553BAF10A47212783CBA /* DownloadQueueManager.swift */,
+				7BF9B4B14C12F255824A53C5 /* ExtensionCookieStore.swift */,
 				7F7B79047B54DCE096C5DD96 /* HistoryStore.swift */,
+				64BA1F3547305468ECCB171C /* LocalExtensionBridgeServer.swift */,
+				827C69AD1B7739D92B3E9BA5 /* ManagedToolInstaller.swift */,
 				B87AEEB8E4914854AFAEF02E /* PlaylistService.swift */,
 				385F29E110A6986A7DFA1E89 /* URLSchemeRouter.swift */,
 				04CE427BF246481916F96CF9 /* YtDlpCommandBuilder.swift */,
 				91788A3FA02D5CFCCBCB6E56 /* YtDlpOutputParser.swift */,
 				DB9A31A23B7F18F551A5D2FA /* YtDlpProcessRunner.swift */,
+				2E2596CF1D37E284795401A3 /* Update */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -189,6 +226,8 @@
 				19922B84EFE92EA0EC7984E7 /* History */,
 				BDE9288C4E6A4AB2156DA58E /* MenuBar */,
 				4CEEE59978CB780B18B9783F /* Settings */,
+				26546945D6AFCFD518A982EA /* Styles */,
+				F400BFB53EE8E67EDD39F315 /* Update */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -221,9 +260,18 @@
 		CCD52C3A51147615E9A39171 /* QuickDLTests */ = {
 			isa = PBXGroup;
 			children = (
+				63AD61B7F80F8989B651D3C5 /* FeatureExpansionTests.swift */,
 				8B9F7D72F7693723EBA913EF /* YtDlpEngineTests.swift */,
 			);
 			path = QuickDLTests;
+			sourceTree = "<group>";
+		};
+		F400BFB53EE8E67EDD39F315 /* Update */ = {
+			isa = PBXGroup;
+			children = (
+				AEFA36562C764CEA823D7BE5 /* UpdatePromptSheet.swift */,
+			);
+			path = Update;
 			sourceTree = "<group>";
 		};
 		F79FDC152B468CAC6053F2E9 /* QuickDL */ = {
@@ -334,6 +382,7 @@
 				B0A224E16BACD22D304C28DB /* AppConstants.swift in Sources */,
 				57A36E5FC725A2BD3FC0536A /* AppSettings.swift in Sources */,
 				19E3F652DB67A72EF3EE2E3C /* AppState.swift in Sources */,
+				9409A2B61B8695BB4601253C /* AppUpdater.swift in Sources */,
 				928FD20C6B795254585E774B /* BinaryLocator.swift in Sources */,
 				00E72F95EF49AB16505F9831 /* ClipboardBannerView.swift in Sources */,
 				5126991BCA0E9311458B7F1B /* ClipboardMonitor.swift in Sources */,
@@ -345,11 +394,15 @@
 				18EC1FB5B68C26866B32095E /* DownloadQueueManager.swift in Sources */,
 				69077E4B109B8A6B826359C4 /* DownloadRowView.swift in Sources */,
 				8C6792073162E13FD6830CB5 /* DownloadTaskItem.swift in Sources */,
+				B34720E81D6F9AB23A37E598 /* ExtensionCookieStore.swift in Sources */,
+				EFB278B72B5C6F86D341A5AD /* GlassCompatibility.swift in Sources */,
 				8FC45D81AC1FAC55E827999B /* HistoryListView.swift in Sources */,
 				F9A0BFFEE4D13AAE8D1CB1F1 /* HistoryRecord.swift in Sources */,
 				50978DB3429E01CCA1CCDB8C /* HistoryRowView.swift in Sources */,
 				0772608B1046B16F087C1996 /* HistoryStore.swift in Sources */,
+				C579903E7A2DB26DED954A88 /* LocalExtensionBridgeServer.swift in Sources */,
 				A5561301350B184C700F6A77 /* MainWindowView.swift in Sources */,
+				8C6D2AB7E54403E68DE8E314 /* ManagedToolInstaller.swift in Sources */,
 				F645D7C7100B7B90B6DEAF0E /* MenuBarPopoverView.swift in Sources */,
 				78785FC2613B6B7DC43551DB /* PlaylistModels.swift in Sources */,
 				729CD4F774E69201701FD484 /* PlaylistSelectionSheet.swift in Sources */,
@@ -358,6 +411,8 @@
 				0182729EFA0A3520ED4ECC71 /* QuickSettingsSheet.swift in Sources */,
 				E12DDB24C91FBA8685245353 /* URLInputBarView.swift in Sources */,
 				2785FA3EF327E18604C09661 /* URLSchemeRouter.swift in Sources */,
+				9EAA2505E8D7DAE3DFF59566 /* UpdateChecker.swift in Sources */,
+				4448337658BFEA9EECC15A31 /* UpdatePromptSheet.swift in Sources */,
 				EF178DB8A7A5830DA45006B5 /* YtDlpCommandBuilder.swift in Sources */,
 				A7F03A119364920E75B825D1 /* YtDlpOutputParser.swift in Sources */,
 				0E97F7E4E11C2871C7D89722 /* YtDlpProcessRunner.swift in Sources */,
@@ -368,6 +423,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				52427A82802AE456F6DB74F5 /* FeatureExpansionTests.swift in Sources */,
 				0F3C9C00B58D160AE66BD771 /* YtDlpEngineTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -399,7 +455,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_BUNDLE_ID)";
 				PRODUCT_NAME = "$(APP_DISPLAY_NAME)";
 				SDKROOT = macosx;
@@ -422,7 +478,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_BUNDLE_ID)";
 				PRODUCT_NAME = "$(APP_DISPLAY_NAME)";
 				SDKROOT = macosx;
@@ -442,7 +498,7 @@
 					"@executable_path/../Frameworks",
 					"@loader_path/../Frameworks",
 				);
-				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.personal.QuickDLTests;
 				SDKROOT = macosx;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/$(APP_DISPLAY_NAME).app/Contents/MacOS/$(APP_DISPLAY_NAME)";
@@ -462,7 +518,7 @@
 					"@executable_path/../Frameworks",
 					"@loader_path/../Frameworks",
 				);
-				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.personal.QuickDLTests;
 				SDKROOT = macosx;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/$(APP_DISPLAY_NAME).app/Contents/MacOS/$(APP_DISPLAY_NAME)";
@@ -522,7 +578,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				MARKETING_VERSION = "$(APP_VERSION)";
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
@@ -582,7 +638,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				MARKETING_VERSION = "$(APP_VERSION)";
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;

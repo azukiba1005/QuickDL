@@ -3,7 +3,20 @@ import SwiftUI
 
 @MainActor
 final class QuickDLAppDelegate: NSObject, NSApplicationDelegate {
+    private var isRunningUnitTests: Bool {
+        ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        guard !isRunningUnitTests else { return }
+        AppState.shared.startLocalBridgeIfNeeded()
+        Task { @MainActor in
+            await AppState.shared.bootstrap()
+        }
+    }
+
     func application(_ application: NSApplication, open urls: [URL]) {
+        AppState.shared.startLocalBridgeIfNeeded()
         AppState.shared.handleIncomingURLs(urls)
     }
 
@@ -33,6 +46,16 @@ struct QuickDLApp: App {
         .handlesExternalEvents(matching: Set(["main"]))
         .windowToolbarStyle(.unified(showsTitle: true))
         .defaultSize(width: 840, height: 670)
+        .commands {
+            CommandGroup(after: .appInfo) {
+                Button("アップデートを確認…") {
+                    Task {
+                        await appState.checkForUpdates(userInitiated: true)
+                    }
+                }
+                .disabled(appState.isCheckingForUpdates)
+            }
+        }
 
         MenuBarExtra(isInserted: $settings.showMenuBarIcon) {
             MenuBarPopoverView(appState: appState)

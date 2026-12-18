@@ -28,7 +28,7 @@ struct DownloadQueueListView: View {
 
     private var headerBar: some View {
         HStack(spacing: 10) {
-            GlassEffectContainer(spacing: 6) {
+            AdaptiveGlassContainer(spacing: 6) {
                 HStack(spacing: 4) {
                     ForEach(QueueFilter.allCases) { filter in
                         let isSelected = appState.queueManager.activeFilter == filter
@@ -49,7 +49,7 @@ struct DownloadQueueListView: View {
                             }
                             .padding(.horizontal, 6)
                         }
-                        .buttonStyle(.glass)
+                        .adaptiveGlassButton()
                         .tint(isSelected ? .accentColor : nil)
                         .controlSize(.small)
                     }
@@ -70,7 +70,7 @@ struct DownloadQueueListView: View {
                     Label("完了をクリア", systemImage: "trash")
                         .font(.caption)
                 }
-                .buttonStyle(.glass)
+                .adaptiveGlassButton()
                 .controlSize(.small)
             }
         }
@@ -101,7 +101,7 @@ struct DownloadQueueListView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(24)
-        .glassEffect(.clear, in: .rect(cornerRadius: 16))
+        .adaptiveGlass(variant: .clear, shape: .rect(cornerRadius: 16))
     }
 
     private func count(for filter: QueueFilter) -> Int? {

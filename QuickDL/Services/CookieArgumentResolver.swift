@@ -16,13 +16,28 @@ enum CookieArgumentResolver {
         browser: CookieBrowser,
         customFilePath: String,
         ytDlpPath: String,
-        environment: [String: String]
+        environment: [String: String],
+        extensionCookieStore: ExtensionCookieStore? = nil
     ) async -> ResolvedCookieArguments {
         switch browser {
         case .none:
             return ResolvedCookieArguments(arguments: [], temporaryFileURL: nil)
 
-        case .chrome, .safari, .firefox, .edge, .brave:
+        case .browserExtension:
+            let cachedPath: String? = await MainActor.run {
+                let store = extensionCookieStore ?? ExtensionCookieStore.shared
+                return store.validCookiesFilePath
+            }
+            guard let cachedPath else {
+                // 未同期（キャッシュなし・空）の場合はエラーにせず通常ダウンロードとして続行
+                return ResolvedCookieArguments(arguments: [], temporaryFileURL: nil)
+            }
+            return ResolvedCookieArguments(
+                arguments: ["--cookies", cachedPath],
+                temporaryFileURL: nil
+            )
+
+        case .chrome, .vivaldi, .safari, .firefox, .edge, .brave:
             if let identifier = browser.nativeYtDlpIdentifier {
                 return ResolvedCookieArguments(
                     arguments: ["--cookies-from-browser", identifier],
@@ -30,6 +45,12 @@ enum CookieArgumentResolver {
                 )
             }
             return ResolvedCookieArguments(arguments: [], temporaryFileURL: nil)
+
+        case .floorp:
+            return ResolvedCookieArguments(
+                arguments: resolveFloorpArguments(),
+                temporaryFileURL: nil
+            )
 
         case .customFile:
             let trimmed = customFilePath.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -45,6 +66,55 @@ enum CookieArgumentResolver {
         case .arc:
             return await resolveArcCookies(ytDlpPath: ytDlpPath, environment: environment)
         }
+    }
+
+    /// Floorp（Firefox ベース）の macOS プロファイルディレクトリを検出し、`--cookies-from-browser firefox:<path>` 引数を構築する
+    static func resolveFloorpArguments(homeDirectory: String = NSHomeDirectory()) -> [String] {
+        let fm = FileManager.default
+        let floorpRoot = (homeDirectory as NSString)
+            .appendingPathComponent("Library/Application Support/Floorp")
+
+        guard fm.fileExists(atPath: floorpRoot) else {
+            return []
+        }
+
+        // 1. profiles.ini の Default=... を優先解決
+        let profilesIniPath = (floorpRoot as NSString).appendingPathComponent("profiles.ini")
+        if let iniText = try? String(contentsOfFile: profilesIniPath, encoding: .utf8) {
+            var defaultRelPaths: [String] = []
+            for rawLine in iniText.components(separatedBy: .newlines) {
+                let line = rawLine.trimmingCharacters(in: .whitespaces)
+                if line.hasPrefix("Default=") {
+                    let val = String(line.dropFirst("Default=".count)).trimmingCharacters(in: .whitespaces)
+                    if !val.isEmpty && val != "1" && val != "0" {
+                        defaultRelPaths.append(val)
+                    }
+                }
+            }
+            for rel in defaultRelPaths {
+                let candidate = rel.hasPrefix("/") ? rel : (floorpRoot as NSString).appendingPathComponent(rel)
+                let sqlitePath = (candidate as NSString).appendingPathComponent("cookies.sqlite")
+                if fm.fileExists(atPath: sqlitePath) {
+                    return ["--cookies-from-browser", "firefox:\(candidate)"]
+                }
+            }
+        }
+
+        // 2. Profiles/ 配下から cookies.sqlite を持つプロファイルを探索（default-release 優先 -> 更新日時順）
+        let profilesDir = (floorpRoot as NSString).appendingPathComponent("Profiles")
+        if let entries = try? fm.contentsOfDirectory(atPath: profilesDir) {
+            let candidates = entries
+                .map { (profilesDir as NSString).appendingPathComponent($0) }
+                .filter { fm.fileExists(atPath: ($0 as NSString).appendingPathComponent("cookies.sqlite")) }
+
+            if let preferred = candidates.first(where: { $0.hasSuffix(".default-release") })
+                ?? candidates.first(where: { $0.contains(".default") })
+                ?? candidates.first {
+                return ["--cookies-from-browser", "firefox:\(preferred)"]
+            }
+        }
+
+        return ["--cookies-from-browser", "firefox:\(floorpRoot)"]
     }
 
     private static func resolveArcCookies(

@@ -39,6 +39,8 @@
 	<true/>
 	<key>QuickDLAppDisplayName</key>
 	<string>$(APP_DISPLAY_NAME)</string>
+	<key>QuickDLGitHubRepo</key>
+	<string>$(APP_GITHUB_REPO)</string>
 	<key>QuickDLURLScheme</key>
 	<string>$(APP_URL_SCHEME)</string>
 </dict>

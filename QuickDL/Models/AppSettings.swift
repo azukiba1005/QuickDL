@@ -15,6 +15,8 @@ final class AppSettings {
         var cookieBrowser: CookieBrowser?
         var customCookiesFilePath: String?
         var showMenuBarIcon: Bool?
+        var automaticallyCheckForUpdates: Bool?
+        var skippedUpdateVersion: String?
     }
 
     static let templatePresets: [(label: String, template: String)] = [
@@ -71,6 +73,14 @@ final class AppSettings {
         didSet { save() }
     }
 
+    var automaticallyCheckForUpdates: Bool {
+        didSet { save() }
+    }
+
+    var skippedUpdateVersion: String {
+        didSet { save() }
+    }
+
     private var isLoading = false
     private let fileURL: URL
 
@@ -91,9 +101,11 @@ final class AppSettings {
             self.clipboardAutoDetect = decoded.clipboardAutoDetect
             self.customYtDlpPath = decoded.customYtDlpPath
             self.customFfmpegPath = decoded.customFfmpegPath
-            self.cookieBrowser = decoded.cookieBrowser ?? .none
+            self.cookieBrowser = decoded.cookieBrowser ?? .browserExtension
             self.customCookiesFilePath = decoded.customCookiesFilePath ?? ""
             self.showMenuBarIcon = decoded.showMenuBarIcon ?? true
+            self.automaticallyCheckForUpdates = decoded.automaticallyCheckForUpdates ?? true
+            self.skippedUpdateVersion = decoded.skippedUpdateVersion ?? ""
         } else {
             self.downloadDirectoryPath = defaultDownloadsPath
             self.filenameTemplate = AppConstants.defaultFilenameTemplate
@@ -102,9 +114,11 @@ final class AppSettings {
             self.clipboardAutoDetect = true
             self.customYtDlpPath = ""
             self.customFfmpegPath = ""
-            self.cookieBrowser = .none
+            self.cookieBrowser = .browserExtension
             self.customCookiesFilePath = ""
             self.showMenuBarIcon = true
+            self.automaticallyCheckForUpdates = true
+            self.skippedUpdateVersion = ""
         }
         self.isLoading = false
     }
@@ -129,7 +143,9 @@ final class AppSettings {
             customFfmpegPath: customFfmpegPath,
             cookieBrowser: cookieBrowser,
             customCookiesFilePath: customCookiesFilePath,
-            showMenuBarIcon: showMenuBarIcon
+            showMenuBarIcon: showMenuBarIcon,
+            automaticallyCheckForUpdates: automaticallyCheckForUpdates,
+            skippedUpdateVersion: skippedUpdateVersion
         )
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]

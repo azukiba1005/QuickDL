@@ -3,7 +3,7 @@
 **日本語** | [English](README.en.md)
 
 Parabolic（`yt-dlp` GUI）に着想を得た、個人用のミニマル＆プロ仕様な **macOS ネイティブ動画・音声ダウンローダー**です。  
-macOS 26 の **Liquid Glass UI**（`.glassEffect()` / `GlassEffectContainer`）を採用し、普段は **URL ペースト＋`Enter`** や **ブラウザ拡張のワンクリック** だけで **MP4 / 4K優先** ダウンロードが即座に開始されます。必要に応じて、コーデック指定・時間指定切り抜き・字幕埋め込み・プレイリスト個別選択・ブラウザ Cookie 連携といった高度な機能にもシームレスにアクセスできます。
+**macOS 14 Sonoma 以降**に対応しつつ、macOS 26 ではネイティブ **Liquid Glass UI**（macOS 14〜15 では Material デザインへ自動フォールバック）で動作します。初回起動時にスタンドアロン版 `yt-dlp` / `ffmpeg` を自動セットアップするため Homebrew や Python の事前導入も不要です。普段は **URL ペースト＋`Enter`** や **ブラウザ拡張のワンクリック** だけで **MP4 / 4K優先** ダウンロードが即座に開始され、必要に応じてコーデック指定・時間指定切り抜き・字幕埋め込み・プレイリスト個別選択・ブラウザ Cookie 自動連携にもシームレスにアクセスできます。
 
 ---
 
@@ -47,9 +47,9 @@ macOS 26 の **Liquid Glass UI**（`.glassEffect()` / `GlassEffectContainer`）�
 - **並列ダウンロード制御**: 同時ダウンロード数を `1〜8` 件（初期値: `3` 件）の範囲で調整可能。進捗率・転送速度・残り時間（ETA）をリアルタイム表示し、一時停止・再開・キャンセル・再試行・エラー時の `yt-dlp` 詳細ログ確認に対応。
 - **履歴検索・ワンクリック再DL**: 完了したタスクを自動記録。タイトル・投稿者・URL・保存形式で検索でき、Finder 表示や「当時と同じオプション設定での再ダウンロード」をワンクリックで実行可能。
 
-### 5. ブラウザ Cookie 連携 ＆ 専用ブラウザ拡張機能
-- **ログイン必須コンテンツに対応**: `Chrome`, `Safari`, `Firefox`, `Arc`, `Edge`, `Brave` のログイン済み Cookie、または Netscape 形式の `cookies.txt` を利用可能（YouTube メンバー限定・年齢制限動画、ニコニコ動画、X などの取得に対応）。
-- **Manifest V3 ブラウザ拡張機能同梱**: Chrome / Arc / Brave / Edge / Firefox から、視聴中の動画を止めず空タブも残さずにワンクリックで Mac アプリへ転送。
+### 5. キーチェーン許可不要のブラウザ拡張 Cookie ブリッジ ＆ セルフアップデート
+- **全主要ブラウザの Cookie 自動受け渡し**: 同梱 Manifest V3 拡張機能が視聴サイト（YouTube / ニコニコ動画 / X 等）のログイン済み Cookie をローカルループバックブリッジ（`127.0.0.1:49275`）経由で安全に受け渡し、`0600` 権限でドメイン単位マージ・キャッシュ再利用します。**Vivaldi / Floorp / Chrome / Firefox / Arc / Brave / Edge** すべてで macOS キーチェーン許可ダイアログや「アプリを開きますか？」確認ポップアップなしに限定動画を即ダウンロードできます（従来の `--cookies-from-browser` も Vivaldi・Floorp 含めサブ手段として利用可能）。
+- **初回バイナリ自動取得 ＆ セルフアップデート**: 初回起動時に不足している `yt-dlp` / `ffmpeg` を自動ダウンロード＆検証するほか、GitHub Releases 連携のアプリ内セルフアップデーターを備えています。
 
 ---
 
@@ -57,31 +57,35 @@ macOS 26 の **Liquid Glass UI**（`.glassEffect()` / `GlassEffectContainer`）�
 
 | 項目 | 要件 |
 | :--- | :--- |
-| **OS** | macOS 26.0 以降 |
-| **開発ツール** | Xcode 26.0 以降（Swift 6.0） |
-| **必須 CLI ツール** | `yt-dlp` および `ffmpeg` |
-| **任意ツール** | `xcodegen`（`project.yml` からプロジェクト構成を再生成する場合のみ） |
+| **OS** | macOS 14.0（Sonoma）以降（macOS 26 Liquid Glass 自動対応） |
+| **開発ツール** | Xcode 26.0 以降（Swift 6.0、ソースからビルドする場合のみ） |
+| **バックエンド CLI** | `yt-dlp` および `ffmpeg`（**初回起動時にアプリが自動取得**／既存の Homebrew 環境も自動検出） |
+| **任意ツール** | `xcodegen`（`project.yml` からプロジェクトを再生成する場合） |
 
 ---
 
 ## セットアップとビルド方法
 
-### 1. バックエンドツール（`yt-dlp` / `ffmpeg`）のインストール
+### 1. バックエンドツール（`yt-dlp` / `ffmpeg`）について
 
-Homebrew を使用してインストールすることを推奨します。アプリ起動時に `/opt/homebrew/bin`（Apple Silicon）または `/usr/local/bin`（Intel）から自動検出されます。
+QuickDL は初回起動時に `yt-dlp` または `ffmpeg` が未導入の場合、公式スタンドアロンバイナリを `~/Library/Application Support/com.personal.quickdl/bin/` へ**自動的にダウンロード・検証・配置**します（Python・Homebrew 不要）。また、「**設定 > ツール**」タブからワンクリックで最新版へ更新することも可能です。
+
+すでに Homebrew で導入済みの場合は `/opt/homebrew/bin` 等から自動検出されます。
 
 ```bash
 brew install yt-dlp ffmpeg
 ```
 
-> **補足**: Homebrew 以外の場所に配置している場合でも、起動後にアプリの「**設定 > ツール**」タブから実行ファイルのパスを手動で指定できます。
+### 2. Mac アプリのビルド・DMG パッケージ生成
 
-### 2. Mac アプリのビルドと起動
-
-リポジトリ直下の `QuickDL.xcodeproj` を Xcode で開き、ビルド＆実行（`⌘R`）してください。
+リポジトリ直下の `QuickDL.xcodeproj` を Xcode で開いてビルド＆実行（`⌘R`）するか、以下のスクリプトでブラウザ拡張同梱・署名検証済みの配布用 `.dmg` をワンコマンドで生成できます。
 
 ```bash
+# Xcode で開く場合
 open QuickDL.xcodeproj
+
+# 配布用 DMG (dist/QuickDL-<VERSION>.dmg) をクリーンビルド生成する場合
+bash scripts/package_dmg.sh
 ```
 
 - **初回起動時のポイント**: 独自 URL スキーム（`quickdl://`）を macOS に認識させるため、ブラウザ拡張機能を使う前に **一度は Mac アプリを起動** してください。
@@ -108,14 +112,13 @@ open QuickDL.xcodeproj
 - サムネイル埋め込み・チャプター埋め込み・字幕の取得と言語指定
 
 ### ブラウザ Cookie 連携の設定（メンバー限定・年齢制限動画など）
-ツールバーのギアアイコン（または `⌘,`）から「**設定 > Cookie**」タブを開き、普段ログインしているブラウザを選択します。
+デフォルトでは「**ブラウザ拡張から自動同期（推奨）**」が選択されており、同梱ブラウザ拡張（Chrome / Vivaldi / Arc / Brave / Edge / Firefox / Floorp 対応）から送信時に視聴サイトの Cookie が自動同期・キャッシュ再利用されます（キーチェーン許可ダイアログ不要）。  
+また、アプリ内の「**設定 > Cookie > ブラウザ拡張フォルダを書き出す…**」ボタンからいつでも拡張機能一式と導入ガイドを任意のフォルダへ書き出せます。
 
-- **Chrome / Arc / Brave / Edge を選択した場合**:  
-  初回ダウンロード時に macOS キーチェーン（`Safe Storage`）へのアクセス許可ダイアログが表示されたら、「**許可**（または常に許可）」を選択してください。
-- **Safari を選択した場合**:  
-  macOS の仕様上、「**システム設定 > プライバシーとセキュリティ > フルディスクアクセス**」にて `QuickDL.app`（Xcode から実行中は `Xcode.app`）を許可する必要があります。
-- **Firefox / `cookies.txt` を選択した場合**:  
-  Firefox は標準プロファイルから自動読み込みされます。任意のブラウザからエクスポートした Netscape 形式の `cookies.txt` を直接指定することも可能です。
+拡張機能を使わずブラウザプロファイルから直接読み込む場合（`--cookies-from-browser`）は、「**設定 > Cookie**」タブで以下のブラウザも選択できます。
+- **Chrome / Vivaldi / Arc / Brave / Edge**: 初回ダウンロード時に macOS キーチェーン（`Safe Storage`）アクセス許可ダイアログが表示されたら「**許可**」を選択してください。
+- **Firefox / Floorp / `cookies.txt`**: Firefox および Floorp のプロファイルから自動読み込み、または任意の Netscape 形式 `cookies.txt` を直接指定できます。
+- **Safari**: 「**システム設定 > プライバシーとセキュリティ > フルディスクアクセス**」にて `QuickDL.app` を許可してください。
 
 ---
 
@@ -166,6 +169,7 @@ QuickDL はカスタム URL スキーム（デフォルト: `quickdl://`）に�
 | **フォーマット・解像度を明示指定してダウンロード** | `quickdl://download?url=<encoded_url>&format=mkv&resolution=1080` |
 | **音声フォーマットを明示指定してダウンロード** | `quickdl://download?url=<encoded_url>&format=mp3` |
 | **プレイリスト個別選択シートを開く** | `quickdl://playlist?url=<encoded_url>` |
+| **バックグラウンド起動・ブリッジ待受準備** | `quickdl://wakeup` |
 
 ### クエリパラメータ仕様
 
@@ -207,6 +211,7 @@ open "quickdl://download?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DdQw4w9W
 APP_DISPLAY_NAME = QuickDL
 APP_BUNDLE_ID = com.personal.quickdl
 APP_URL_SCHEME = quickdl
+APP_GITHUB_REPO = azukiba1005/QuickDL
 APP_VERSION = 0.1.0
 APP_BUILD_NUMBER = 1
 ```

@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 
 enum AppConstants {
@@ -21,6 +22,38 @@ enum AppConstants {
         return "quickdl"
     }
 
+    /// GitHub リポジトリ識別子（owner/repo）
+    static var githubRepo: String {
+        if let repo = Bundle.main.object(forInfoDictionaryKey: "QuickDLGitHubRepo") as? String,
+           !repo.isEmpty,
+           !repo.contains("$("),
+           repo.contains("/") {
+            return repo
+        }
+        return "azukiba1005/QuickDL"
+    }
+
+    static var currentVersion: String {
+        if let ver = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
+           !ver.isEmpty,
+           !ver.contains("$(") {
+            return ver
+        }
+        return "0.1.0"
+    }
+
+    static var latestReleaseAPIURL: URL {
+        URL(string: "https://api.github.com/repos/\(githubRepo)/releases/latest")!
+    }
+
+    static var releasesListAPIURL: URL {
+        URL(string: "https://api.github.com/repos/\(githubRepo)/releases?per_page=10")!
+    }
+
+    static var releasesPageURL: URL {
+        URL(string: "https://github.com/\(githubRepo)/releases")!
+    }
+
     static var bundleIdentifier: String {
         Bundle.main.bundleIdentifier ?? "com.personal.quickdl"
     }
@@ -33,6 +66,28 @@ enum AppConstants {
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir
     }
+
+    /// アプリ管理下のスタンドアロンバイナリ（yt-dlp / ffmpeg）格納ディレクトリ
+    static var managedBinDirectory: URL {
+        let dir = appSupportDirectory.appendingPathComponent("bin", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir
+    }
+
+    /// ブラウザ拡張から同期された Cookie キャッシュ保存ディレクトリ（0700 権限）
+    static var cookiesDirectory: URL {
+        let dir = appSupportDirectory.appendingPathComponent("Cookies", isDirectory: true)
+        try? FileManager.default.createDirectory(
+            at: dir,
+            withIntermediateDirectories: true,
+            attributes: [.posixPermissions: NSNumber(value: Int16(0o700))]
+        )
+        _ = Darwin.chmod(dir.path, mode_t(0o700))
+        return dir
+    }
+
+    /// ローカルブラウザ拡張ブリッジ待受ポート（127.0.0.1 限定）
+    static let localBridgePort: UInt16 = 49275
 
     static let defaultFilenameTemplate = "%(title)s.%(ext)s"
     static let defaultMaxConcurrentDownloads = 3

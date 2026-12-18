@@ -4,6 +4,7 @@ struct URLSchemeRequest: Equatable, Sendable {
     enum ActionKind: Equatable, Sendable {
         case instantDownload
         case selectPlaylist
+        case wakeup
     }
 
     let targetURL: String
@@ -43,7 +44,8 @@ enum URLSchemeRouter {
         "mode", "format", "resolution", "playlist", "action"
     ]
 
-    /// `quickdl://download?url=<encoded_url>[&mode=video|audio][&format=mp4|mp3|m4a...][&resolution=2160|1080...]` を解析する
+    /// `quickdl://download?url=<encoded_url>[&mode=video|audio][&format=mp4|mp3|m4a...][&resolution=2160|1080...]`
+    /// または `quickdl://wakeup` を解析する
     static func parse(incomingURL: URL, expectedScheme: String = AppConstants.urlScheme) -> URLSchemeRequest? {
         guard let scheme = incomingURL.scheme?.lowercased(),
               scheme == expectedScheme.lowercased() else {
@@ -57,6 +59,16 @@ enum URLSchemeRouter {
         let host = components.host?.lowercased() ?? ""
         let path = components.path.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         let endpoint = host.isEmpty ? path : host
+
+        if endpoint == "wakeup" {
+            return URLSchemeRequest(
+                targetURL: "",
+                action: .wakeup,
+                explicitMode: nil,
+                explicitContainer: nil,
+                explicitResolution: nil
+            )
+        }
 
         // 未知のアクション名は無視（空文字 / download / enqueue / open / playlist は許可）
         let allowedEndpoints: Set<String> = ["", "download", "enqueue", "open", "playlist"]

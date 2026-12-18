@@ -8,7 +8,7 @@ configFiles:
 options:
   bundleIdPrefix: com.personal
   deploymentTarget:
-    macOS: "26.0"
+    macOS: "14.0"
   xcodeVersion: "26.0"
   createIntermediateGroups: true
   generateEmptyDirectories: true
@@ -16,7 +16,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "6.0"
-    MACOSX_DEPLOYMENT_TARGET: "26.0"
+    MACOSX_DEPLOYMENT_TARGET: "14.0"
     MARKETING_VERSION: "$(APP_VERSION)"
     CURRENT_PROJECT_VERSION: "$(APP_BUILD_NUMBER)"
 
@@ -24,12 +24,16 @@ targets:
   QuickDL:
     type: application
     platform: macOS
-    deploymentTarget: "26.0"
+    deploymentTarget: "14.0"
     sources:
       - path: QuickDL
         excludes:
           - "Resources/Info.plist"
           - "Resources/QuickDL.entitlements"
+          - "Resources/Extension/**"
+          - "Resources/Extension"
+          - "Resources/bin/**"
+          - "Resources/bin"
     info:
       path: QuickDL/Resources/Info.plist
       properties:
@@ -40,6 +44,7 @@ targets:
         NSHighResolutionCapable: true
         QuickDLAppDisplayName: "$(APP_DISPLAY_NAME)"
         QuickDLURLScheme: "$(APP_URL_SCHEME)"
+        QuickDLGitHubRepo: "$(APP_GITHUB_REPO)"
         CFBundleURLTypes:
           - CFBundleTypeRole: Viewer
             CFBundleURLName: "$(PRODUCT_BUNDLE_IDENTIFIER).urlscheme"
@@ -64,7 +69,7 @@ targets:
   QuickDLTests:
     type: bundle.unit-test
     platform: macOS
-    deploymentTarget: "26.0"
+    deploymentTarget: "14.0"
     sources:
       - path: QuickDLTests
     dependencies:

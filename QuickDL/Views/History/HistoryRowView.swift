@@ -96,13 +96,13 @@ struct HistoryRowView: View {
             }
 
             // アクションボタン群
-            GlassEffectContainer(spacing: 6) {
+            AdaptiveGlassContainer(spacing: 6) {
                 HStack(spacing: 6) {
                     Button(action: onRevealInFinder) {
                         Label("Finderで表示", systemImage: "folder.fill")
                             .font(.caption.weight(.medium))
                     }
-                    .buttonStyle(.glassProminent)
+                    .adaptiveGlassButton(prominent: true)
                     .controlSize(.small)
                     .help("保存先ファイルをFinderで表示")
 
@@ -120,7 +120,7 @@ struct HistoryRowView: View {
                         )
                         .font(.caption)
                     }
-                    .buttonStyle(.glass)
+                    .adaptiveGlassButton()
                     .controlSize(.small)
                     .help("元の動画URLをクリップボードにコピー")
 
@@ -128,21 +128,21 @@ struct HistoryRowView: View {
                         Label("再DL", systemImage: "arrow.clockwise")
                             .font(.caption.weight(.medium))
                     }
-                    .buttonStyle(.glass)
+                    .adaptiveGlassButton()
                     .controlSize(.small)
                     .help("同じ設定 (\(record.formatSummary)) で再ダウンロード")
 
                     Button(action: onRemove) {
                         Image(systemName: "xmark")
                     }
-                    .buttonStyle(.glass)
+                    .adaptiveGlassButton()
                     .controlSize(.small)
                     .help("履歴から削除（保存済みファイルは残ります）")
                 }
             }
         }
         .padding(12)
-        .glassEffect(.regular, in: .rect(cornerRadius: 14))
+        .adaptiveGlass(variant: .regular, shape: .rect(cornerRadius: 14))
         .contextMenu {
             Button("Finderで表示", systemImage: "folder", action: onRevealInFinder)
             if record.fileExistsOnDisk {

@@ -10,6 +10,7 @@
   --glass-btn: rgba(0, 0, 0, 0.05);
   --glass-btn-hover: rgba(0, 0, 0, 0.09);
   --success: #059669;
+  --success-bg: rgba(16, 185, 129, 0.14);
   --danger: #dc2626;
 }
 
@@ -25,6 +26,7 @@
     --glass-btn: rgba(255, 255, 255, 0.09);
     --glass-btn-hover: rgba(255, 255, 255, 0.15);
     --success: #34d399;
+    --success-bg: rgba(52, 211, 153, 0.16);
     --danger: #f87171;
   }
 }
@@ -42,12 +44,12 @@ body {
 }
 
 .popup-container {
-  width: 320px;
+  width: 336px;
   padding: 14px;
 }
 
 .options-container {
-  max-width: 520px;
+  max-width: 540px;
   margin: 0 auto;
   padding: 20px;
 }
@@ -62,7 +64,7 @@ body {
 .brand {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   font-weight: 700;
   font-size: 14px;
 }
@@ -73,6 +75,25 @@ body {
   border-radius: 5px;
 }
 
+.conn-badge {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--card-border);
+}
+
+.conn-online {
+  color: var(--success);
+  background: var(--success-bg);
+  border-color: transparent;
+}
+
+.conn-idle {
+  color: var(--text-secondary);
+  background: var(--glass-btn);
+}
+
 .glass-card {
   background: var(--card-bg);
   border: 1px solid var(--card-border);
@@ -80,6 +101,42 @@ body {
   padding: 12px;
   backdrop-filter: blur(18px);
   margin-bottom: 10px;
+}
+
+.cookie-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+  margin-bottom: 4px;
+  padding: 9px 11px;
+}
+
+.toggle-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+}
+
+.mini-btn {
+  padding: 5px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--card-border);
+  background: var(--glass-btn);
+  color: var(--text-primary);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.mini-btn:hover {
+  background: var(--glass-btn-hover);
 }
 
 .url-input,

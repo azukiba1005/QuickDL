@@ -60,7 +60,7 @@ struct QuickSettingsSheet: View {
                         dismiss()
                     }
                     .keyboardShortcut(.defaultAction)
-                    .buttonStyle(.glassProminent)
+                    .adaptiveGlassButton(prominent: true)
                 }
                 .padding(14)
             }
@@ -131,15 +131,46 @@ struct QuickSettingsSheet: View {
 
                 Toggle("メニューバーにアイコンを表示（常駐）", isOn: $settings.showMenuBarIcon)
             }
+
+            Section("アップデート") {
+                Toggle("起動時にアップデートを自動確認", isOn: $settings.automaticallyCheckForUpdates)
+
+                HStack {
+                    Text("現在のバージョン: v\(AppConstants.currentVersion)")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+
+                    Spacer()
+
+                    if appState.isCheckingForUpdates {
+                        ProgressView()
+                            .controlSize(.small)
+                    }
+
+                    Button("アップデートを確認…") {
+                        Task {
+                            await appState.checkForUpdates(userInitiated: true)
+                        }
+                    }
+                    .disabled(appState.isCheckingForUpdates)
+                }
+
+                if let msg = appState.lastUpdateCheckMessage {
+                    Text(msg)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
         }
         .formStyle(.grouped)
     }
 
     private func cookieTab(settings: AppSettings) -> some View {
         @Bindable var settings = settings
+        let cookieStore = appState.cookieStore
         return Form {
-            Section("ブラウザ Cookie 連携 (--cookies-from-browser)") {
-                Picker("読み込み元ブラウザ", selection: $settings.cookieBrowser) {
+            Section("ブラウザ Cookie 連携") {
+                Picker("読み込み元", selection: $settings.cookieBrowser) {
                     ForEach(CookieBrowser.allCases) { browser in
                         Text(browser.displayName).tag(browser)
                     }
@@ -165,8 +196,71 @@ struct QuickSettingsSheet: View {
                 }
             }
 
-            Section("対応コンテンツについて") {
+            Section("同梱ブラウザ拡張ブリッジ & Cookie キャッシュ") {
+                HStack {
+                    Label(
+                        appState.isLocalBridgeRunning
+                            ? "ローカルブリッジ待受中 (127.0.0.1:\(String(AppConstants.localBridgePort)))"
+                            : "ローカルブリッジ停止中",
+                        systemImage: appState.isLocalBridgeRunning ? "checkmark.circle.fill" : "exclamationmark.circle.fill"
+                    )
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(appState.isLocalBridgeRunning ? .green : .orange)
+
+                    Spacer()
+
+                    if !appState.isLocalBridgeRunning {
+                        Button("再起動") {
+                            appState.startLocalBridgeIfNeeded()
+                        }
+                        .controlSize(.small)
+                    }
+                }
+
+                LabeledContent("有効 Cookie キャッシュ") {
+                    Text(cookieStore.validCookieCount > 0 ? "\(cookieStore.validCookieCount) 件" : "未同期（0件）")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(cookieStore.validCookieCount > 0 ? .primary : .secondary)
+                }
+
+                LabeledContent("最終同期日時") {
+                    Text(cookieStore.formattedLastSyncedAt ?? "—")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
+
+                if !cookieStore.syncedDomains.isEmpty {
+                    LabeledContent("同期済みドメイン") {
+                        Text(cookieStore.syncedDomains.joined(separator: ", "))
+                            .font(.caption.monospaced())
+                            .foregroundStyle(.secondary)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.trailing)
+                    }
+                }
+
+                HStack {
+                    Button {
+                        appState.exportBundledExtensionFromUI()
+                    } label: {
+                        Label("ブラウザ拡張フォルダを書き出す…", systemImage: "puzzlepiece.extension")
+                    }
+
+                    Spacer()
+
+                    Button(role: .destructive) {
+                        cookieStore.clearCache()
+                        appState.showToast("拡張 Cookie キャッシュをクリアしました")
+                    } label: {
+                        Label("キャッシュをクリア", systemImage: "trash")
+                    }
+                    .disabled(cookieStore.validCookieCount == 0)
+                }
+            }
+
+            Section("対応コンテンツ・対応ブラウザについて") {
                 VStack(alignment: .leading, spacing: 6) {
+                    Label("Vivaldi / Floorp / Chrome / Firefox / Arc / Brave / Edge でキーチェーン許可不要の拡張同期に対応", systemImage: "checkmark.circle")
                     Label("YouTube メンバー限定動画・年齢制限動画", systemImage: "checkmark.circle")
                     Label("ニコニコ動画 ログイン必須・プレミアム高画質動画", systemImage: "checkmark.circle")
                     Label("X (Twitter) ログイン限定ポスト・センシティブ設定動画", systemImage: "checkmark.circle")
@@ -180,8 +274,74 @@ struct QuickSettingsSheet: View {
 
     private func toolsTab(settings: AppSettings) -> some View {
         @Bindable var settings = settings
+        let installer = appState.toolInstaller
+        let hasManaged = BinaryLocator.hasManagedBinaries()
         return Form {
-            Section("バックエンドツール (yt-dlp / ffmpeg)") {
+            Section("アプリ管理バイナリ（ワンクリック導入・更新）") {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Homebrew や Python 環境がなくても、公式スタンドアロン版 yt-dlp と静的ビルド版 ffmpeg をアプリ管理フォルダ（~/Library/Application Support/\(AppConstants.bundleIdentifier)/bin/）へ自動導入・更新できます。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    if installer.isInstalling {
+                        VStack(alignment: .leading, spacing: 5) {
+                            if let fraction = installer.phase.progressFraction {
+                                ProgressView(value: fraction, total: 1.0)
+                                    .progressViewStyle(.linear)
+                            } else {
+                                ProgressView()
+                                    .progressViewStyle(.linear)
+                            }
+                            HStack {
+                                Text(installer.phase.statusText)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                Spacer()
+                                Button("キャンセル") {
+                                    installer.cancel()
+                                }
+                                .controlSize(.small)
+                            }
+                        }
+                    } else {
+                        if case .completed(let msg) = installer.phase {
+                            Label(msg, systemImage: "checkmark.circle.fill")
+                                .font(.caption)
+                                .foregroundStyle(.green)
+                        } else if case .failed(let err) = installer.phase {
+                            Label(err, systemImage: "exclamationmark.triangle.fill")
+                                .font(.caption)
+                                .foregroundStyle(.red)
+                        }
+
+                        HStack {
+                            Button {
+                                Task {
+                                    await appState.installOrUpdateManagedBinaries()
+                                }
+                            } label: {
+                                Label(
+                                    hasManaged
+                                        ? "アプリ管理バイナリを最新版に更新"
+                                        : "アプリ管理バイナリを最新版で取得",
+                                    systemImage: "arrow.triangle.2.circlepath.circle.fill"
+                                )
+                            }
+                            .buttonStyle(.borderedProminent)
+
+                            Spacer()
+
+                            Button("格納フォルダを表示") {
+                                NSWorkspace.shared.open(AppConstants.managedBinDirectory)
+                            }
+                            .controlSize(.small)
+                        }
+                    }
+                }
+            }
+
+            Section("バックエンドツール検出状況 (yt-dlp / ffmpeg)") {
                 binaryRow(
                     title: "yt-dlp",
                     resolvedPath: appState.binaryStatus.ytDlpPath,

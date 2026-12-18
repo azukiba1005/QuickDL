@@ -26,27 +26,27 @@ struct ClipboardBannerView: View {
 
             Spacer(minLength: 8)
 
-            GlassEffectContainer(spacing: 6) {
+            AdaptiveGlassContainer(spacing: 6) {
                 HStack(spacing: 6) {
                     Button(action: onDownloadVideo) {
                         Label("動画で即DL", systemImage: "film.fill")
                             .font(.caption.weight(.semibold))
                     }
-                    .buttonStyle(.glassProminent)
+                    .adaptiveGlassButton(prominent: true)
                     .controlSize(.small)
 
                     Button(action: onDownloadAudio) {
                         Label(audioFormatName, systemImage: "waveform")
                             .font(.caption.weight(.medium))
                     }
-                    .buttonStyle(.glass)
+                    .adaptiveGlassButton()
                     .controlSize(.small)
 
                     Button(action: onFillInput) {
                         Text("入力欄へ")
                             .font(.caption)
                     }
-                    .buttonStyle(.glass)
+                    .adaptiveGlassButton()
                     .controlSize(.small)
                 }
             }
@@ -62,6 +62,6 @@ struct ClipboardBannerView: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 9)
-        .glassEffect(.regular.tint(.accentColor.opacity(0.08)), in: .rect(cornerRadius: 12))
+        .adaptiveGlass(variant: .regular, shape: .rect(cornerRadius: 12), tint: .accentColor.opacity(0.08))
     }
 }

@@ -1,11 +1,15 @@
-// Chrome / Firefox (WebExtensions MV3) 共通ユーティリティ
+// Chrome / Vivaldi / Firefox / Floorp (WebExtensions MV3) 共通ユーティリティ
 
 export const ext = globalThis.browser ?? globalThis.chrome;
+
+export const BRIDGE_BASE_URL = "http://127.0.0.1:49275";
+export const BRIDGE_CLIENT_HEADER = "extension-v1";
 
 export const DEFAULT_SETTINGS = Object.freeze({
   schemeName: "quickdl",
   // "instant_video" | "instant_audio" | "popup"
-  toolbarBehavior: "instant_video"
+  toolbarBehavior: "instant_video",
+  autoSendCookies: true
 });
 
 export async function loadSettings() {
@@ -13,7 +17,11 @@ export async function loadSettings() {
     const stored = await ext.storage.local.get(DEFAULT_SETTINGS);
     return {
       schemeName: sanitizeSchemeName(stored?.schemeName) || DEFAULT_SETTINGS.schemeName,
-      toolbarBehavior: stored?.toolbarBehavior || DEFAULT_SETTINGS.toolbarBehavior
+      toolbarBehavior: stored?.toolbarBehavior || DEFAULT_SETTINGS.toolbarBehavior,
+      autoSendCookies:
+        typeof stored?.autoSendCookies === "boolean"
+          ? stored.autoSendCookies
+          : DEFAULT_SETTINGS.autoSendCookies
     };
   } catch {
     return { ...DEFAULT_SETTINGS };
@@ -27,6 +35,7 @@ export async function saveSettings(partial) {
     ...partial
   };
   next.schemeName = sanitizeSchemeName(next.schemeName) || DEFAULT_SETTINGS.schemeName;
+  next.autoSendCookies = Boolean(next.autoSendCookies);
   await ext.storage.local.set(next);
   return next;
 }
@@ -50,6 +59,11 @@ export function isDownloadableHttpUrl(rawUrl) {
   } catch {
     return false;
   }
+}
+
+export function buildWakeupSchemeUrl(schemeName = DEFAULT_SETTINGS.schemeName) {
+  const scheme = sanitizeSchemeName(schemeName) || DEFAULT_SETTINGS.schemeName;
+  return `${scheme}://wakeup`;
 }
 
 /**

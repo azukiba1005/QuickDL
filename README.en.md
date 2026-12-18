@@ -3,7 +3,7 @@
 [日本語](README.md) | **English**
 
 A minimal yet pro-grade **native macOS video & audio downloader** inspired by Parabolic (`yt-dlp` GUI), crafted for personal daily workflows.  
-Built with Swift 6 and macOS 26 **Liquid Glass UI** (`.glassEffect()` / `GlassEffectContainer`), QuickDL starts **MP4 / 4K-priority** downloads instantaneously with just **Paste URL + `Enter`** or a **single click in the companion browser extension**—while keeping advanced controls like codec selection, time-range clipping, subtitle embedding, interactive playlist selection, and browser cookie authentication right at your fingertips.
+Built with Swift 6 for **macOS 14 Sonoma and later**, featuring native **macOS 26 Liquid Glass UI** with seamless Material fallback on macOS 14–15. Standalone `yt-dlp` and `ffmpeg` binaries are automatically downloaded and verified on first launch—no Homebrew or Python required. QuickDL starts **MP4 / 4K-priority** downloads instantaneously with **Paste URL + `Enter`** or a **single click in the companion browser extension**, including automatic Cookie bridging without Keychain prompts.
 
 ---
 
@@ -47,9 +47,9 @@ Built with Swift 6 and macOS 26 **Liquid Glass UI** (`.glassEffect()` / `GlassEf
 - **Parallel Queue**: Configure `1–8` concurrent downloads (default: `3`) with real-time percentage, transfer speed, and ETA indicators. Supports pause, resume, cancel, retry, Finder reveal, direct playback, and expandable `yt-dlp` execution logs on error.
 - **Searchable History & 1-Click Re-download**: Completed downloads are automatically recorded. Filter by media type or search across titles, uploaders, URLs, and formats—and re-download any item with its original options in one click.
 
-### 5. Browser Cookie Authentication & Companion Extension
-- **Authenticated Downloads**: Load logged-in cookies directly from `Chrome`, `Safari`, `Firefox`, `Arc`, `Edge`, `Brave`, or a custom Netscape `cookies.txt` file to access members-only, age-restricted, or login-required media (YouTube, Niconico, X/Twitter, etc.).
-- **Companion Manifest V3 Extension**: Send the current page, link, or playlist from Chrome, Arc, Brave, Edge, or Firefox directly to the Mac app in one click—without pausing video playback or leaving blank tabs behind.
+### 5. Zero-Prompt Extension Cookie Bridge, Auto Tool Setup & Self-Updater
+- **Automatic Extension Cookie Sync**: The companion Manifest V3 extension securely bridges logged-in site cookies over `127.0.0.1:49275` and caches/merges them per domain (`0600` permissions)—enabling members-only and login-required downloads across **Vivaldi, Floorp, Chrome, Firefox, Arc, Brave, and Edge** without macOS Keychain prompts or browser confirmation dialogs (`--cookies-from-browser` including Vivaldi and Floorp is also supported).
+- **First-Launch Tool Auto-Installer & In-App Self-Updater**: Automatically fetches standalone `yt-dlp` and `ffmpeg` binaries on first run if missing, and checks GitHub Releases for one-click `.dmg` self-updates.
 
 ---
 
@@ -57,31 +57,35 @@ Built with Swift 6 and macOS 26 **Liquid Glass UI** (`.glassEffect()` / `GlassEf
 
 | Component | Requirement |
 | :--- | :--- |
-| **OS** | macOS 26.0 or later |
-| **Toolchain** | Xcode 26.0 or later (Swift 6.0) |
-| **Required CLI Tools** | `yt-dlp` and `ffmpeg` |
+| **OS** | macOS 14.0 (Sonoma) or later (native Liquid Glass on macOS 26+) |
+| **Toolchain** | Xcode 26.0 or later (Swift 6.0, only when building from source) |
+| **Backend CLI Tools** | `yt-dlp` and `ffmpeg` (**auto-installed on first launch**, or auto-detected from Homebrew) |
 | **Optional Tool** | `xcodegen` (only required if editing `project.yml` to regenerate the Xcode project) |
 
 ---
 
 ## Setup & Build
 
-### 1. Install Backend Dependencies (`yt-dlp` & `ffmpeg`)
+### 1. Backend Dependencies (`yt-dlp` & `ffmpeg`)
 
-Installing via Homebrew is recommended. On launch, QuickDL automatically detects binaries in `/opt/homebrew/bin` (Apple Silicon) and `/usr/local/bin` (Intel).
+If `yt-dlp` or `ffmpeg` is not found on first launch, QuickDL automatically downloads and verifies standalone binaries into `~/Library/Application Support/com.personal.quickdl/bin/` (no Python or Homebrew required). You can also update them anytime in one click under **Settings (`設定`) > Tools (`ツール`)**.
+
+Existing Homebrew installations (`/opt/homebrew/bin` or `/usr/local/bin`) are also detected automatically:
 
 ```bash
 brew install yt-dlp ffmpeg
 ```
 
-> **Note**: If your binaries are installed in a custom location, you can manually specify their paths inside the app under **Settings (`設定`) > Tools (`ツール`)**.
+### 2. Build the Mac App or Package a Distributable DMG
 
-### 2. Build and Run the Mac App
-
-Open `QuickDL.xcodeproj` in Xcode and press **Build & Run (`⌘R`)**:
+Open `QuickDL.xcodeproj` in Xcode and press **Build & Run (`⌘R`)**, or build a signed `.dmg` with the bundled browser extensions in one command:
 
 ```bash
+# Open in Xcode
 open QuickDL.xcodeproj
+
+# Build distributable DMG (dist/QuickDL-<VERSION>.dmg)
+bash scripts/package_dmg.sh
 ```
 
 - **First-Launch Tip**: Launch the Mac app **at least once** before using the browser extension so macOS Launch Services registers the `quickdl://` URL scheme.
@@ -170,6 +174,7 @@ QuickDL registers a custom URL scheme (default: `quickdl://`), making it easy to
 | **Download with Explicit Format & Resolution** | `quickdl://download?url=<encoded_url>&format=mkv&resolution=1080` |
 | **Download with Explicit Audio Format** | `quickdl://download?url=<encoded_url>&format=mp3` |
 | **Open Playlist Selection Sheet** | `quickdl://playlist?url=<encoded_url>` |
+| **Background Wakeup for Local Bridge** | `quickdl://wakeup` |
 
 ### Query Parameters
 
@@ -211,6 +216,7 @@ All branding identifiers are centralized in `Config/AppBranding.xcconfig`. Edit 
 APP_DISPLAY_NAME = QuickDL
 APP_BUNDLE_ID = com.personal.quickdl
 APP_URL_SCHEME = quickdl
+APP_GITHUB_REPO = azukiba1005/QuickDL
 APP_VERSION = 0.1.0
 APP_BUILD_NUMBER = 1
 ```

@@ -59,14 +59,14 @@ struct PlaylistSelectionSheet: View {
 
                     Spacer()
 
-                    GlassEffectContainer(spacing: 6) {
+                    AdaptiveGlassContainer(spacing: 6) {
                         HStack(spacing: 6) {
                             Button("すべて選択") {
                                 for entry in filteredEntries {
                                     selectedIDs.insert(entry.id)
                                 }
                             }
-                            .buttonStyle(.glass)
+                            .adaptiveGlassButton()
                             .controlSize(.small)
 
                             Button("すべて解除") {
@@ -74,7 +74,7 @@ struct PlaylistSelectionSheet: View {
                                     selectedIDs.remove(entry.id)
                                 }
                             }
-                            .buttonStyle(.glass)
+                            .adaptiveGlassButton()
                             .controlSize(.small)
                         }
                     }
@@ -157,7 +157,7 @@ struct PlaylistSelectionSheet: View {
 
                 Button("キャンセル", action: onCancel)
                     .keyboardShortcut(.cancelAction)
-                    .buttonStyle(.glass)
+                    .adaptiveGlassButton()
 
                 Button {
                     onConfirm(orderedSelectedEntries, options)
@@ -170,7 +170,7 @@ struct PlaylistSelectionSheet: View {
                     .padding(.horizontal, 4)
                 }
                 .keyboardShortcut(.defaultAction)
-                .buttonStyle(.glassProminent)
+                .adaptiveGlassButton(prominent: true)
                 .disabled(selectedIDs.isEmpty)
             }
             .padding(14)

@@ -28,23 +28,53 @@ enum BinaryLocator {
         "/usr/bin"
     ]
 
-    static func resolveBinary(named name: String, customPath: String) -> String? {
+    /// バイナリ探索優先順位:
+    /// 1. 設定画面のカスタムパス（入力がある場合）
+    /// 2. `AppConstants.managedBinDirectory` (`~/Library/Application Support/<bundleId>/bin/`)
+    /// 3. `Bundle.main.resourceURL?.appendingPathComponent("bin")`（DMG同梱バイナリ）
+    /// 4. `standardSearchDirectories`（Homebrew / システムパス）
+    static func resolveBinary(
+        named name: String,
+        customPath: String,
+        managedDirectory: URL = AppConstants.managedBinDirectory,
+        bundledDirectory: URL? = Bundle.main.resourceURL?.appendingPathComponent("bin", isDirectory: true)
+    ) -> String? {
+        let fm = FileManager.default
+
         let trimmedCustom = customPath.trimmingCharacters(in: .whitespacesAndNewlines)
         if !trimmedCustom.isEmpty {
             let expanded = (trimmedCustom as NSString).expandingTildeInPath
-            if FileManager.default.isExecutableFile(atPath: expanded) {
+            if fm.isExecutableFile(atPath: expanded) {
                 return expanded
+            }
+        }
+
+        let managedCandidate = managedDirectory.appendingPathComponent(name).path
+        if fm.isExecutableFile(atPath: managedCandidate) {
+            return managedCandidate
+        }
+
+        if let bundledDirectory {
+            let bundledCandidate = bundledDirectory.appendingPathComponent(name).path
+            if fm.isExecutableFile(atPath: bundledCandidate) {
+                return bundledCandidate
             }
         }
 
         for dir in standardSearchDirectories {
             let candidate = (dir as NSString).appendingPathComponent(name)
-            if FileManager.default.isExecutableFile(atPath: candidate) {
+            if fm.isExecutableFile(atPath: candidate) {
                 return candidate
             }
         }
 
         return nil
+    }
+
+    static func hasManagedBinaries(in managedDirectory: URL = AppConstants.managedBinDirectory) -> Bool {
+        let fm = FileManager.default
+        return fm.isExecutableFile(atPath: managedDirectory.appendingPathComponent("yt-dlp").path)
+            && fm.isExecutableFile(atPath: managedDirectory.appendingPathComponent("ffmpeg").path)
     }
 
     static func detectStatus(customYtDlpPath: String, customFfmpegPath: String) async -> BinaryStatus {
@@ -71,6 +101,10 @@ enum BinaryLocator {
         }
         if let ffmpegPath {
             pathEntries.append((ffmpegPath as NSString).deletingLastPathComponent)
+        }
+        pathEntries.append(AppConstants.managedBinDirectory.path)
+        if let bundledBin = Bundle.main.resourceURL?.appendingPathComponent("bin", isDirectory: true).path {
+            pathEntries.append(bundledBin)
         }
         pathEntries.append(contentsOf: standardSearchDirectories)
         pathEntries.append(contentsOf: ["/bin", "/usr/sbin", "/sbin"])

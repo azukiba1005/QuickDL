@@ -54,13 +54,13 @@ struct URLInputBarView: View {
                     Label("ペースト", systemImage: "doc.on.clipboard")
                         .font(.caption.weight(.medium))
                 }
-                .buttonStyle(.glass)
+                .adaptiveGlassButton()
                 .controlSize(.small)
                 .help("クリップボードからURLを貼り付け")
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
-            .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 14))
+            .adaptiveGlass(variant: .regular, shape: .rect(cornerRadius: 14), interactive: true)
 
             if let validationMessage = appState.validationMessage {
                 Label(validationMessage, systemImage: "exclamationmark.circle.fill")
@@ -97,18 +97,18 @@ struct URLInputBarView: View {
                         )
                         .font(.caption.weight(.semibold))
                     }
-                    .buttonStyle(.glassProminent)
+                    .adaptiveGlassButton(prominent: true)
                     .controlSize(.small)
                     .disabled(appState.isFetchingPlaylist)
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
-                .glassEffect(.regular.tint(.accentColor.opacity(0.08)), in: .rect(cornerRadius: 11))
+                .adaptiveGlass(variant: .regular, shape: .rect(cornerRadius: 11), tint: .accentColor.opacity(0.08))
             }
 
             // クイックアクション行 + 詳細オプショントグル
             HStack(spacing: 10) {
-                GlassEffectContainer(spacing: 8) {
+                AdaptiveGlassContainer(spacing: 8) {
                     HStack(spacing: 8) {
                         Button {
                             appState.submitQuickVideo()
@@ -117,7 +117,7 @@ struct URLInputBarView: View {
                                 .font(.system(size: 13, weight: .semibold))
                                 .padding(.horizontal, 4)
                         }
-                        .buttonStyle(.glassProminent)
+                        .adaptiveGlassButton(prominent: true)
                         .controlSize(.large)
                         .help("デフォルト設定（MP4 / 4K優先・最高画質フォールバック）で即ダウンロード")
 
@@ -131,7 +131,7 @@ struct URLInputBarView: View {
                             .font(.system(size: 13, weight: .medium))
                             .padding(.horizontal, 4)
                         }
-                        .buttonStyle(.glass)
+                        .adaptiveGlassButton()
                         .controlSize(.large)
                         .help("音声のみを最高音質 (\(settings.quickAudioFormat.displayName)) で抽出ダウンロード")
 
@@ -147,7 +147,7 @@ struct URLInputBarView: View {
                                 .frame(width: 22, height: 22)
                         }
                         .menuIndicator(.hidden)
-                        .buttonStyle(.glass)
+                        .adaptiveGlassButton()
                         .controlSize(.regular)
                         .help("クイック音声ダウンロードの形式 (M4A / MP3) を切り替え")
 
@@ -170,7 +170,7 @@ struct URLInputBarView: View {
                             }
                             .padding(.horizontal, 4)
                         }
-                        .buttonStyle(.glass)
+                        .adaptiveGlassButton()
                         .tint(appState.isAdvancedOptionsExpanded ? .accentColor : nil)
                         .controlSize(.large)
                         .help("画質・コーデック・時間切り抜き・字幕・プレイリスト選択を展開")
@@ -194,7 +194,7 @@ struct URLInputBarView: View {
                         .padding(.horizontal, 8)
                         .padding(.vertical, 6)
                     }
-                    .buttonStyle(.glass)
+                    .adaptiveGlassButton()
                     .controlSize(.small)
                     .help("ブラウザCookie連携が有効です（クリックで設定）")
                 }
@@ -216,7 +216,7 @@ struct URLInputBarView: View {
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)
                 }
-                .buttonStyle(.glass)
+                .adaptiveGlassButton()
                 .controlSize(.small)
                 .help("クリックして保存先フォルダを変更")
             }

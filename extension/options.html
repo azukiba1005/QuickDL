@@ -11,6 +11,7 @@
       <div class="brand">
         <img src="icons/icon48.png" alt="QuickDL">
         <span>QuickDL 拡張機能設定</span>
+        <span id="bridgeStatusBadge" class="conn-badge conn-idle">確認中…</span>
       </div>
     </div>
 
@@ -27,6 +28,16 @@
     </div>
 
     <div class="glass-card">
+      <label class="toggle-row" for="autoSendCookiesCheckbox">
+        <input id="autoSendCookiesCheckbox" type="checkbox" checked>
+        <span class="field-label" style="margin: 0;">Cookieを自動送信する（推奨）</span>
+      </label>
+      <p class="hint">
+        ON にすると、ダウンロード送信時に視聴サイト（YouTube / ニコニコ動画 / X 等）のログイン済み Cookie をローカルブリッジ（<code>127.0.0.1:49275</code>）経由で Mac アプリへ安全に受け渡します。macOS キーチェーンの許可ダイアログなしで、Vivaldi / Floorp / Chrome / Firefox すべての限定動画をダウンロードできます。
+      </p>
+    </div>
+
+    <div class="glass-card">
       <label class="field-label" for="schemeNameInput">MacアプリのURLスキーム名</label>
       <input
         id="schemeNameInput"
@@ -36,13 +47,13 @@
         spellcheck="false"
       >
       <p class="hint">
-        デフォルトは <code>quickdl</code>（<code>quickdl://download?url=...</code>）です。Macアプリの <code>AppBranding.xcconfig</code> で名称変更した場合のみ合わせて変更してください。
+        デフォルトは <code>quickdl</code>（未起動時の自動起動 <code>quickdl://wakeup</code> およびフォールバック用）です。Macアプリの <code>AppBranding.xcconfig</code> で名称変更した場合のみ合わせて変更してください。
       </p>
     </div>
 
     <div class="btn-row">
       <button id="saveBtn" class="btn btn-primary">設定を保存</button>
-      <button id="testSchemeBtn" class="btn">連携テストを実行</button>
+      <button id="testBridgeBtn" class="btn">アプリ接続テスト</button>
     </div>
 
     <div id="statusMessage" class="status-msg"></div>

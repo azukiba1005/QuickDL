@@ -23,8 +23,11 @@ final class AppState {
 
     let settings: AppSettings
     let historyStore: HistoryStore
+    let cookieStore: ExtensionCookieStore
+    let toolInstaller: ManagedToolInstaller
     let queueManager: DownloadQueueManager
     let clipboardMonitor: ClipboardMonitor
+    private var bridgeServer: LocalExtensionBridgeServer?
 
     var activeSection: MainWorkspaceSection = .queue
     var binaryStatus = BinaryStatus()
@@ -43,19 +46,58 @@ final class AppState {
     var activePlaylistMetadata: PlaylistMetadata?
     var playlistInitialOptions: DownloadOptions = .defaultVideo4K
 
+    // セルフアップデート状態
+    var isCheckingForUpdates = false
+    var activeUpdateRelease: UpdateRelease?
+    var lastUpdateCheckMessage: String?
+
     // Phase 3: 外部URLスキーム重複受信防止 & ウィンドウ復帰フック
     var requestOpenMainWindow: (@MainActor () -> Void)?
     private var hasBootstrapped = false
     private var lastHandledSchemeEvent: (rawURL: String, timestamp: Date)?
     private var toastDismissTask: Task<Void, Never>?
 
-    init(settings: AppSettings? = nil, historyStore: HistoryStore? = nil) {
+    init(
+        settings: AppSettings? = nil,
+        historyStore: HistoryStore? = nil,
+        cookieStore: ExtensionCookieStore? = nil,
+        toolInstaller: ManagedToolInstaller? = nil
+    ) {
         let resolvedSettings = settings ?? AppSettings()
         let resolvedHistory = historyStore ?? HistoryStore()
+        let resolvedCookies = cookieStore ?? ExtensionCookieStore.shared
+        let resolvedInstaller = toolInstaller ?? ManagedToolInstaller()
         self.settings = resolvedSettings
         self.historyStore = resolvedHistory
+        self.cookieStore = resolvedCookies
+        self.toolInstaller = resolvedInstaller
         self.queueManager = DownloadQueueManager(settings: resolvedSettings, historyStore: resolvedHistory)
         self.clipboardMonitor = ClipboardMonitor(settings: resolvedSettings)
+    }
+
+    var isLocalBridgeRunning: Bool {
+        bridgeServer?.isRunning ?? false
+    }
+
+    func startLocalBridgeIfNeeded() {
+        if let bridgeServer, bridgeServer.isRunning {
+            return
+        }
+        let server = LocalExtensionBridgeServer(
+            port: AppConstants.localBridgePort,
+            handlers: .init(
+                onDispatch: { [weak self] payload in
+                    guard let self else { return (false, 0) }
+                    return self.handleExtensionDispatch(payload)
+                },
+                onSyncCookies: { [weak self] payload in
+                    guard let self else { return (0, 0) }
+                    return self.handleExtensionSyncCookies(payload)
+                }
+            )
+        )
+        _ = server.start()
+        self.bridgeServer = server
     }
 
     var currentInputPlaylistKind: PlaylistURLKind {
@@ -65,7 +107,21 @@ final class AppState {
     func bootstrap() async {
         guard !hasBootstrapped else { return }
         hasBootstrapped = true
+        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil {
+            return
+        }
+        startLocalBridgeIfNeeded()
         await refreshBinaries()
+        if !binaryStatus.isReady {
+            Task { @MainActor [weak self] in
+                await self?.autoInstallMissingBinaries()
+            }
+        }
+        if settings.automaticallyCheckForUpdates {
+            Task { @MainActor [weak self] in
+                await self?.checkForUpdates(userInitiated: false)
+            }
+        }
         clipboardMonitor.startMonitoring { [weak self] candidateURL in
             guard let self else { return false }
             if self.urlInput.trimmingCharacters(in: .whitespacesAndNewlines) == candidateURL {
@@ -82,6 +138,56 @@ final class AppState {
             customFfmpegPath: settings.customFfmpegPath
         )
         isCheckingBinaries = false
+    }
+
+    func autoInstallMissingBinaries() async {
+        let needYtDlp = !binaryStatus.isYtDlpFound
+        let needFfmpeg = !binaryStatus.isFfmpegFound
+        guard needYtDlp || needFfmpeg else { return }
+
+        let succeeded = await toolInstaller.installMissingTools(
+            needYtDlp: needYtDlp,
+            needFfmpeg: needFfmpeg,
+            isAutoSetup: true
+        )
+        await refreshBinaries()
+        if succeeded && binaryStatus.isReady {
+            showToast("yt-dlp / ffmpeg の自動セットアップが完了しました")
+            queueManager.scheduleNextIfNeeded()
+        }
+    }
+
+    func installOrUpdateManagedBinaries() async {
+        let succeeded = await toolInstaller.installOrUpdateAllManagedTools()
+        await refreshBinaries()
+        if succeeded {
+            showToast("アプリ管理バイナリを最新版に更新しました")
+        }
+    }
+
+    func checkForUpdates(userInitiated: Bool) async {
+        guard !isCheckingForUpdates else { return }
+        isCheckingForUpdates = true
+        defer { isCheckingForUpdates = false }
+
+        let status = await UpdateChecker.check()
+        lastUpdateCheckMessage = status.userMessage
+
+        switch status {
+        case .available(let release):
+            let skipped = UpdateChecker.normalizedVersion(settings.skippedUpdateVersion)
+            let candidate = UpdateChecker.normalizedVersion(release.version)
+            if !userInitiated && !skipped.isEmpty && skipped == candidate {
+                return
+            }
+            ensureMainWindowVisible(activateApp: true)
+            activeUpdateRelease = release
+
+        case .upToDate, .noRelease, .rateLimited, .offline, .failed:
+            if userInitiated {
+                showToast(status.userMessage)
+            }
+        }
     }
 
     /// 独自URLスキーム (`quickdl://download?url=...`) の一括受信ハンドラ
@@ -107,6 +213,68 @@ final class AppState {
             return
         }
 
+        if parsed.action == .wakeup {
+            startLocalBridgeIfNeeded()
+            return
+        }
+
+        dispatchExternalRequest(parsed)
+    }
+
+    private func handleExtensionDispatch(_ payload: ExtensionDispatchPayload) -> (queued: Bool, importedCookies: Int) {
+        let trimmedURL = payload.url.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard DownloadQueueManager.isValidSupportedURL(trimmedURL) else {
+            return (false, 0)
+        }
+
+        var importedCount = 0
+        if let cookiesTxt = payload.cookiesTxt,
+           !cookiesTxt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            importedCount = cookieStore.mergeCookies(
+                cookiesTxt: cookiesTxt,
+                sourceDomain: payload.sourceDomain
+            )
+            if importedCount > 0 && settings.cookieBrowser == .none {
+                settings.cookieBrowser = .browserExtension
+            }
+        }
+
+        let explicitMode: MediaMode? = switch payload.mode?.lowercased() {
+        case "audio", "audioonly": .audioOnly
+        case "video": .video
+        default: nil
+        }
+        let explicitContainer = (payload.format?.lowercased()).flatMap { ContainerFormat(rawValue: $0) }
+        let explicitResolution = (payload.resolution?.lowercased()).flatMap { VideoResolution(rawValue: $0) }
+        let action: URLSchemeRequest.ActionKind = (payload.playlistSelect == true) ? .selectPlaylist : .instantDownload
+
+        let req = URLSchemeRequest(
+            targetURL: trimmedURL,
+            action: action,
+            explicitMode: explicitMode,
+            explicitContainer: explicitContainer,
+            explicitResolution: explicitResolution
+        )
+        dispatchExternalRequest(req)
+        return (true, importedCount)
+    }
+
+    private func handleExtensionSyncCookies(_ payload: ExtensionSyncCookiesPayload) -> (importedCookies: Int, totalCookies: Int) {
+        let imported = cookieStore.mergeCookies(
+            cookiesTxt: payload.cookiesTxt,
+            sourceDomain: payload.sourceDomain
+        )
+        if imported > 0 && settings.cookieBrowser == .none {
+            settings.cookieBrowser = .browserExtension
+        }
+        if imported > 0 {
+            let domainLabel = payload.sourceDomain.map { " (\($0))" } ?? ""
+            showToast("ブラウザ拡張から Cookie を同期しました\(domainLabel)")
+        }
+        return (imported, cookieStore.validCookieCount)
+    }
+
+    private func dispatchExternalRequest(_ parsed: URLSchemeRequest) {
         let resolvedOptions = parsed.resolveOptions(defaultQuickAudioFormat: settings.quickAudioFormat)
         clipboardMonitor.markConsumed(parsed.targetURL)
         activeSection = .queue
@@ -126,6 +294,16 @@ final class AppState {
         ensureMainWindowVisibleIfNeeded()
         _ = queueManager.enqueue(rawURL: parsed.targetURL, options: resolvedOptions)
         showToast("外部リンクからダウンロードを開始しました (\(resolvedOptions.summaryBadge))")
+    }
+
+    func exportBundledExtensionFromUI() {
+        do {
+            if let exportedURL = try cookieStore.promptAndExportExtension() {
+                showToast("ブラウザ拡張を書き出しました: \(exportedURL.lastPathComponent)")
+            }
+        } catch {
+            showToast(error.localizedDescription)
+        }
     }
 
     /// URL入力欄で Enter を押した際のアクション（詳細オプション展開中はその設定、折りたたみ時は MP4 4K デフォルト）

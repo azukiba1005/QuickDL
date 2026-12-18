@@ -11,6 +11,7 @@
       <div class="brand">
         <img src="icons/icon32.png" alt="QuickDL">
         <span>QuickDL</span>
+        <span id="bridgeStatusBadge" class="conn-badge conn-idle">確認中…</span>
       </div>
       <button id="openOptionsBtn" class="icon-btn" title="拡張機能の設定">設定</button>
     </div>
@@ -39,6 +40,16 @@
           プレイリスト選択
         </button>
       </div>
+    </div>
+
+    <div class="glass-card cookie-bar">
+      <label class="toggle-row" for="autoSendCookiesToggle">
+        <input id="autoSendCookiesToggle" type="checkbox" checked>
+        <span>Cookieを自動送信する</span>
+      </label>
+      <button id="syncCookiesBtn" class="mini-btn" title="DLを実行せず、このサイトのログイン済みCookieだけMacアプリにキャッシュ同期します">
+        このサイトのCookieだけ同期
+      </button>
     </div>
 
     <div id="statusMessage" class="status-msg"></div>

@@ -18,3 +18,7 @@ xcuserdata/
 *.xcuserstate
 *.xcscmblueprint
 *.xcresult
+
+# Release DMG output (keep extension/dist tracked)
+/dist/
+*.dmg

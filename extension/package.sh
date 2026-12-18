@@ -11,6 +11,7 @@ mkdir -p "${CHROME_DIR}/icons" "${FIREFOX_DIR}/icons"
 
 CORE_FILES=(
   "shared.js"
+  "cookies.js"
   "background.js"
   "styles.css"
   "popup.html"
