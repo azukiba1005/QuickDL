@@ -2,186 +2,178 @@
 
 [日本語](README.md) | **English**
 
-A minimal yet pro-grade **native macOS video & audio downloader** inspired by Parabolic (`yt-dlp` GUI), crafted for personal daily workflows.  
-Built with Swift 6 for **macOS 14 Sonoma and later**, featuring native **macOS 26 Liquid Glass UI** with seamless Material fallback on macOS 14–15. Standalone `yt-dlp` and `ffmpeg` binaries are automatically downloaded and verified on first launch—no Homebrew or Python required. QuickDL starts **MP4 / 4K-priority** downloads instantaneously with **Paste URL + `Enter`** or a **single click in the companion browser extension**, including automatic Cookie bridging without Keychain prompts.
+A minimal yet pro-grade **native macOS video & audio downloader** inspired by Parabolic (`yt-dlp` GUI).
+
+- **Zero-Setup All-in-One Experience**: Standalone `yt-dlp` and `ffmpeg` binaries are automatically downloaded and verified on first launch—no Homebrew or Python installation required.
+- **Instant High-Quality Downloads**: **Paste URL + `Enter`** or **single-click the companion browser extension** to start **Video (`MP4` / 4K-priority)** or **Audio (`M4A` / `MP3`)** downloads right away.
+- **Zero-Prompt Cookie Bridging**: Securely syncs logged-in site cookies from your browser extension via a local loopback bridge (`127.0.0.1:49275`), enabling members-only and age-restricted downloads without macOS Keychain prompts or browser confirmation popups.
+- **Native macOS Design**: Supports **macOS 14 Sonoma and later**, featuring native **Liquid Glass UI** on macOS 26+ with seamless Material fallback on macOS 14–15.
 
 ---
 
 ## Table of Contents
 
+- [Installation (3 Quick Steps)](#installation-3-quick-steps)
 - [Key Features](#key-features)
-- [Requirements](#requirements)
-- [Setup & Build](#setup--build)
 - [Usage Guide](#usage-guide)
-- [Browser Extension Setup & Usage](#browser-extension-setup--usage)
-- [Custom URL Scheme Reference](#custom-url-scheme-reference)
-- [Configuration, Data Storage & Rebranding](#configuration-data-storage--rebranding)
-- [Project Structure](#project-structure)
 - [Troubleshooting](#troubleshooting)
+- [Automation & Custom URL Scheme Reference](#automation--custom-url-scheme-reference)
+- [Data Storage & Filename Templates](#data-storage--filename-templates)
+- [For Developers (Building from Source, DMG Packaging & Structure)](#for-developers-building-from-source-dmg-packaging--structure)
+- [Disclaimer](#disclaimer)
+
+---
+
+## Installation (3 Quick Steps)
+
+**System Requirements**: macOS 14.0 (Sonoma) or later (Apple Silicon & Intel)
+
+> *Note: In-app UI labels are currently localized in Japanese; key labels are noted in parentheses below for convenience.*
+
+### Step 1. Install the Mac App
+1. Download the latest **`QuickDL-<VERSION>.dmg`** from [GitHub Releases](https://github.com/azukiba1005/QuickDL/releases/latest) and open it.
+2. Drag **`QuickDL.app`** into your **`Applications`** folder.
+
+> **If macOS warns that the developer cannot be verified on first launch:**  
+> **Right-click `QuickDL.app` in `Applications` → click "Open"** (or click **Open Anyway** under **System Settings > Privacy & Security**). Alternatively, clear the quarantine attribute in Terminal:
+> ```bash
+> xattr -cr /Applications/QuickDL.app
+> ```
+
+### Step 2. Launch Once (Automatic Tool Setup)
+Open `QuickDL.app` once:
+- If `yt-dlp` or `ffmpeg` is not yet installed, QuickDL automatically downloads and verifies official standalone binaries into its managed app support directory (existing Homebrew installations are also detected automatically).
+- Launching the app starts the local browser bridge (`127.0.0.1:49275`) and registers the `quickdl://` URL scheme with macOS.
+
+### Step 3. Install the Companion Browser Extension (Recommended)
+Installing the bundled browser extension enables 1-click downloads from any video page and automatically syncs logged-in cookies.
+
+1. In QuickDL, open **Settings (`設定`, `⌘,`) > Cookie**.
+2. Click **Export Browser Extension Folder… (`ブラウザ拡張フォルダを書き出す…`)** and choose a destination (such as `Downloads`) to export the **`QuickDL-Extension`** folder.
+3. Load the extension into your browser:
+
+#### Chrome / Vivaldi / Arc / Brave / Edge
+1. Navigate to `chrome://extensions` (works in Vivaldi and other Chromium browsers as well).
+2. Turn **Developer mode** **ON** in the top-right corner.
+3. Click **Load unpacked** in the top-left corner and select the exported **`QuickDL-Extension/chrome`** folder.
+4. Pin the QuickDL icon to your toolbar for 1-click access.
+
+#### Firefox / Floorp
+1. Navigate to `about:debugging#/runtime/this-firefox`.
+2. Click **Load Temporary Add-on…** and select **`QuickDL-Extension/firefox/manifest.json`** (or **`quickdl-firefox.zip`**).
 
 ---
 
 ## Key Features
 
 ### 1. Frictionless One-Action Downloads
-- **Paste URL + `Enter`**: Instantly enqueues downloads using the versatile default profile (**Video / MP4 / 4K-priority / QuickTime-compatible**), alongside a 1-click **Audio-only (`M4A` / `MP3`)** button.
-- **Drag & Drop**: Drag URLs or links directly from your browser onto the main window to start downloading immediately.
-- **Smart Clipboard Auto-Detection**: Automatically detects copied media URLs and displays a non-intrusive action banner for 1-click video or audio downloads (toggleable anytime from the toolbar).
-- **Menu Bar Resident Mode**: Keep QuickDL running quietly in the background even after closing the main window. Paste URLs, trigger quick downloads, and monitor active progress right from the menu bar popover.
+- **Paste URL + `Enter`**: Immediately enqueues downloads using the versatile default profile (**Video / MP4 / 4K-priority / QuickTime-compatible**).
+- **1-Click Audio Extraction**: Click the audio button next to the URL bar to save **Audio-only (`M4A` / `MP3`)** with embedded cover art and chapter markers.
+- **Drag & Drop / Smart Clipboard Detection**: Drop URLs or links directly onto the window, or let QuickDL detect copied media URLs and display a non-intrusive 1-click download banner (toggleable anytime from the toolbar).
+- **Menu Bar Resident Mode**: Close the main window while keeping QuickDL active in the menu bar to submit URLs and check live progress from a compact popover.
 
-### 2. Pro-Grade Advanced Options
+### 2. Zero-Prompt Extension Cookie Bridge
+- **Automatic Cookie Sync Across Major Browsers**: The companion Manifest V3 extension securely transfers logged-in cookies for the active site (YouTube, Niconico, X, etc.) over `127.0.0.1:49275`, merging and caching them per domain with strict `0600` permissions.
+- **No Keychain or Confirmation Popups**: Download members-only, age-restricted, and login-gated videos seamlessly across **Vivaldi, Floorp, Chrome, Firefox, Arc, Brave, and Edge** without macOS Keychain password prompts or browser "Open QuickDL?" dialogs (if the app is closed, `quickdl://wakeup` wakes it automatically).
+
+### 3. Pro-Grade Advanced Options
 - **Container Formats**:
   - **Video**: `MP4`, `MKV`, `WEBM`
   - **Audio-Only**: `M4A`, `MP3`, `WAV`, `FLAC`
-- **Resolution & Video Codec Control**:
+- **Resolution Cap & Video Codec Priority**:
   - Max Resolution: `4K (2160p)`, `1440p (WQHD)`, `1080p (FHD)`, `720p (HD)`, `Best (Uncapped)`
-  - Codec Preference: `QuickTime-Compatible (H.264/AAC)`, `H.264 (avc1)`, `HEVC (H.265)`, `AV1`, `VP9`, `Resolution-First (VP9/AV1 included)`
-- **Time-Range Clipping (`--download-sections`)**: Download only a specific segment by entering start/end timestamps (e.g., `00:01:00` – `00:02:30`), with an optional frame-accurate cut toggle (`--force-keyframes-at-cuts`).
-- **Metadata & Subtitles**: Embed cover art (thumbnails), embed chapter markers, and download subtitles (`Japanese`, `English`, `Japanese + English`, or `All`) either as standalone `.srt` files or embedded directly inside the video container.
+  - Codec Priority: `QuickTime-Compatible (H.264/AAC)`, `H.264 Fixed`, `HEVC (H.265)`, `AV1`, `VP9`, `Resolution-First (VP9/AV1 included)`
+- **Time-Range Clipping (`--download-sections`)**: Save only a specific segment by specifying start/end timestamps (e.g., `00:01:00` – `00:02:30`), with an optional frame-accurate cut mode (`--force-keyframes-at-cuts`).
+- **Metadata & Subtitles**: Embed thumbnails (cover art), embed chapter markers, and fetch subtitles (`Japanese`, `English`, `Japanese + English`, or `All`) either as `.srt` files or embedded directly inside the video container.
 
-### 3. Interactive Playlist Selector
-- Automatically detects pure playlist URLs and opens a selection sheet (can also be triggered manually from Advanced Options or the browser extension).
-- Search/filter entries by title or uploader, toggle individual videos with checkboxes, choose the output format/resolution, and batch-enqueue with one click.
+### 4. Interactive Playlist Selector
+- Automatically detects pure playlist URLs and opens an interactive selection sheet (also accessible anytime via Advanced Options or the browser extension).
+- Filter videos by title or uploader, toggle individual entries with checkboxes, pick your target format/resolution, and enqueue them all at once.
 
-### 4. Concurrent Queue Management & Persistent History
-- **Parallel Queue**: Configure `1–8` concurrent downloads (default: `3`) with real-time percentage, transfer speed, and ETA indicators. Supports pause, resume, cancel, retry, Finder reveal, direct playback, and expandable `yt-dlp` execution logs on error.
-- **Searchable History & 1-Click Re-download**: Completed downloads are automatically recorded. Filter by media type or search across titles, uploaders, URLs, and formats—and re-download any item with its original options in one click.
+### 5. Parallel Queue Management & 1-Click History Re-download
+- **Concurrent Queue**: Run `1–8` simultaneous downloads (default: `3`) with real-time percentage, speed, and ETA indicators. Supports pause, resume, cancel, retry, Finder reveal, direct playback, and full `yt-dlp` execution log inspection on errors.
+- **Searchable History**: Automatically logs completed tasks. Search by title, uploader, URL, or format, and re-download any past item **with its exact original options** in a single click.
 
-### 5. Zero-Prompt Extension Cookie Bridge, Auto Tool Setup & Self-Updater
-- **Automatic Extension Cookie Sync**: The companion Manifest V3 extension securely bridges logged-in site cookies over `127.0.0.1:49275` and caches/merges them per domain (`0600` permissions)—enabling members-only and login-required downloads across **Vivaldi, Floorp, Chrome, Firefox, Arc, Brave, and Edge** without macOS Keychain prompts or browser confirmation dialogs (`--cookies-from-browser` including Vivaldi and Floorp is also supported).
-- **First-Launch Tool Auto-Installer & In-App Self-Updater**: Automatically fetches standalone `yt-dlp` and `ffmpeg` binaries on first run if missing, and checks GitHub Releases for one-click `.dmg` self-updates.
-
----
-
-## Requirements
-
-| Component | Requirement |
-| :--- | :--- |
-| **OS** | macOS 14.0 (Sonoma) or later (native Liquid Glass on macOS 26+) |
-| **Toolchain** | Xcode 26.0 or later (Swift 6.0, only when building from source) |
-| **Backend CLI Tools** | `yt-dlp` and `ffmpeg` (**auto-installed on first launch**, or auto-detected from Homebrew) |
-| **Optional Tool** | `xcodegen` (only required if editing `project.yml` to regenerate the Xcode project) |
-
----
-
-## Setup & Build
-
-### 1. Backend Dependencies (`yt-dlp` & `ffmpeg`)
-
-If `yt-dlp` or `ffmpeg` is not found on first launch, QuickDL automatically downloads and verifies standalone binaries into `~/Library/Application Support/com.personal.quickdl/bin/` (no Python or Homebrew required). You can also update them anytime in one click under **Settings (`設定`) > Tools (`ツール`)**.
-
-Existing Homebrew installations (`/opt/homebrew/bin` or `/usr/local/bin`) are also detected automatically:
-
-```bash
-brew install yt-dlp ffmpeg
-```
-
-### 2. Build the Mac App or Package a Distributable DMG
-
-Open `QuickDL.xcodeproj` in Xcode and press **Build & Run (`⌘R`)**, or build a signed `.dmg` with the bundled browser extensions in one command:
-
-```bash
-# Open in Xcode
-open QuickDL.xcodeproj
-
-# Build distributable DMG (dist/QuickDL-<VERSION>.dmg)
-bash scripts/package_dmg.sh
-```
-
-- **First-Launch Tip**: Launch the Mac app **at least once** before using the browser extension so macOS Launch Services registers the `quickdl://` URL scheme.
-- **Regenerating the Xcode Project**: If you modify `project.yml`, run:
-  ```bash
-  xcodegen generate
-  ```
-- **Running Unit Tests**: Press `⌘U` in Xcode to run `QuickDLTests` (covers command generation, output parsing, and URL scheme routing).
+### 6. Managed Binary Updates & In-App Self-Updater
+- **1-Click `yt-dlp` Updates**: Keep up with upstream video site changes by updating `yt-dlp` and `ffmpeg` in one click under **Settings (`設定`) > Tools (`ツール`)**.
+- **Built-In Self-Updater**: Automatically checks GitHub Releases on launch (or manually) to download and install new `.dmg` releases from inside the app.
 
 ---
 
 ## Usage Guide
 
-> *Note: The in-app UI labels are currently localized in Japanese; key labels are noted in parentheses below for convenience.*
+### Downloading in the Mac App
+1. **Quick Download**: Paste a video URL into the top bar and press `Enter` (**MP4 / 4K-priority**), or click the audio button beside it for quick audio extraction.
+2. **Advanced Options (`詳細オプション`)**: Expand **Advanced Options (`詳細オプション`)** below the input bar to customize format, codec, clipping timestamps, and subtitles. *(While expanded, pressing `Enter` in the URL field applies the expanded options.)*
+3. **Open Completed Files**: Click the folder icon on any completed item to **Reveal in Finder**, or the play icon to **Open in Default Player**.
 
-### Quick Download
-1. Paste a video URL into the top input bar and press `Enter` (starts an **MP4 / 4K-priority** download by default).
-2. For audio-only downloads, click the quick audio button next to the input bar to save in your preferred quick audio format (`M4A` or `MP3`, with embedded cover art and chapters).
-3. Once completed, click the folder icon on a row to **Reveal in Finder** or the play icon to **Open in Default Player**.
-
-### Using Advanced Options (`詳細オプション`)
-Expand the **Advanced Options (`詳細オプション`)** panel below the URL bar to customize:
-- Container format (`MP4` / `MKV` / `WEBM` / `M4A` / `MP3` / `WAV` / `FLAC`)
-- Maximum resolution and video codec preference
-- Time-range clipping (e.g., `00:01:00` to `00:02:30`; leave either side empty to clip from the beginning or until the end)
-- Thumbnail embedding, chapter markers, and subtitle download/embedding options
-
-*(While the Advanced Options panel is expanded, pressing `Enter` in the URL field applies your expanded options.)*
-
-### Browser Cookie Authentication (`設定 > Cookie`)
-Open **Settings (`設定`, `⌘,`) > Cookie** and choose the browser where you are signed in:
-
-- **Chrome / Arc / Brave / Edge**:  
-  On first use, macOS Keychain may prompt for access to `* Safe Storage`. Click **Allow** (or **Always Allow**).
-- **Safari**:  
-  Due to macOS privacy protections, grant **Full Disk Access** to `QuickDL.app` (or `Xcode.app` while running from Xcode) under **System Settings > Privacy & Security > Full Disk Access**.
-- **Firefox / `cookies.txt`**:  
-  Firefox cookies are read automatically from your default profile, or you can select any exported Netscape-format `cookies.txt` file.
-
----
-
-## Browser Extension Setup & Usage
-
-The companion WebExtension lives in `extension/`.  
-Pre-built packages for Chromium and Firefox are already included under `extension/dist/`. If you modify any extension source files, re-package them with:
-
-```bash
-./extension/package.sh
-```
-
-### Chrome / Arc / Brave / Edge (Manifest V3)
-1. Navigate to `chrome://extensions`.
-2. Toggle **Developer mode** ON in the top-right corner.
-3. Click **Load unpacked** and select the `extension/dist/chrome` (or `extension`) directory.
-4. Pin the QuickDL icon to your browser toolbar for 1-click access.
-
-### Firefox (Manifest V3)
-1. Navigate to `about:debugging#/runtime/this-firefox`.
-2. Click **Load Temporary Add-on…** and select `extension/dist/firefox/manifest.json` (or `extension/dist/quickdl-firefox.zip`).
-
-### Using & Customizing the Extension
+### Downloading from the Browser Extension
 - **Toolbar Icon Click**:
-  - By default, clicking the toolbar icon triggers an **instant MP4 / 4K-priority download** in QuickDL without interrupting your current tab, flashing a green `✓` badge on the icon.
-  - Open the extension's **Options** page to choose between three toolbar behaviors:
+  - By default, clicking the toolbar icon starts an **instant MP4 / 4K-priority download** without interrupting playback and flashes a green `✓` badge.
+  - Right-click the extension icon and open **Options** to choose from three click behaviors:
     1. **Instant Video Download (`MP4 / 4K-priority`)** — *Default*
     2. **Instant Audio Download (`M4A / MP3`)**
     3. **Show Popup Menu** (choose Video, Audio, or Playlist Selector each time)
+      - *In Popup mode, you can also click **Sync This Site's Cookies Only (`このサイトのCookieだけ同期`)** to cache your login session in QuickDL without starting a download.*
 - **Right-Click Context Menu**:
-  - Right-click anywhere on a page, media link, or highlighted URL text to access:
+  - Right-click anywhere on a page, media link, or selected URL text to trigger:
     - Instant Video Download (`QuickDLで即ダウンロード`)
     - Instant Audio Download (`QuickDLで音声ダウンロード (M4A/MP3)`)
     - Select Playlist Videos (`QuickDLでプレイリスト動画を選択…`)
 
+### Members-Only & Login-Required Videos (Cookie Settings)
+By default, **Settings (`設定`) > Cookie > Source (`読み込み元`)** is set to **Auto-Sync from Browser Extension (`ブラウザ拡張から自動同期（推奨）`)**. Cookies synced when dispatching from the extension are cached per domain and automatically reused even when you paste URLs directly into the Mac app later.
+
+If you prefer reading cookies directly from a local browser profile (`--cookies-from-browser`) without the extension, switch the source under **Settings (`設定`) > Cookie**:
+- **Chrome / Vivaldi / Arc / Brave / Edge**: Allow macOS Keychain (`* Safe Storage`) access when prompted on first run.
+- **Firefox / Floorp**: Automatically reads cookies from your local profile without Keychain prompts.
+- **Safari**: Grant **Full Disk Access** to `QuickDL.app` under **System Settings > Privacy & Security > Full Disk Access**.
+- **Custom `cookies.txt`**: Select any Netscape-format `cookies.txt` file directly.
+
+### Updating QuickDL and `yt-dlp`
+- **Update QuickDL**: Go to **Settings (`設定`) > General (`一般`) > Check for Updates… (`アップデートを確認…`)**.
+- **Update `yt-dlp` / `ffmpeg`**: Go to **Settings (`設定`) > Tools (`ツール`) > Update Managed Binaries (`アプリ管理バイナリを最新版に更新`)**.
+
 ---
 
-## Custom URL Scheme Reference
+## Troubleshooting
 
-QuickDL registers a custom URL scheme (default: `quickdl://`), making it easy to trigger downloads not only from the browser extension, but also from **Raycast, Alfred, Apple Shortcuts, or shell scripts**.
+- **Downloads suddenly fail due to upstream video site changes**
+  - Open **Settings (`設定`) > Tools (`ツール`)** and click **Update Managed Binaries (`アプリ管理バイナリを最新版に更新`)** (or run `brew upgrade yt-dlp` if using Homebrew).
+  - Click **Detailed Log (`詳細ログ`)** on any failed row to inspect or copy the full `yt-dlp` error output.
+- **`yt-dlp` or `ffmpeg` is shown as "Not Detected" (`未検出`)**
+  - Open **Settings (`設定`) > Tools (`ツール`)** and click **Fetch Latest Managed Binaries (`アプリ管理バイナリを最新版で取得`)**. For custom installations, click **Browse… (`参照…`)** or **Re-detect Binaries (`バイナリを再検出`)**.
+- **Selected 4K, but the saved MP4 is 1080p**
+  - The default codec mode (**QuickTime-Compatible H.264/AAC**) prioritizes H.264 streams for out-of-the-box QuickTime Player compatibility—and platforms like YouTube often cap H.264 at 1080p.
+  - To prioritize 4K resolution, expand **Advanced Options (`詳細オプション`)** and change **Video Codec (`映像コーデック`)** to **Resolution-First (`解像度最優先 (VP9/AV1含む)`)**, `VP9`, or `AV1`.
+- **Clicking the browser extension does not trigger QuickDL or apply cookies**
+  1. Ensure `QuickDL.app` has been launched at least once.
+  2. Under **Settings (`設定`) > Cookie**, check that the local bridge indicator (`127.0.0.1:49275`) is green (click **Restart (`再起動`)** if stopped) and the source is set to **Auto-Sync from Browser Extension (`ブラウザ拡張から自動同期（推奨）`)**.
+  3. Open the extension's **Options** page, confirm **Auto-send Cookies (`Cookieを自動送信する（推奨）`)** is enabled and the URL scheme is `quickdl`, then click **Test App Connection (`アプリ接続テスト`)**.
+
+---
+
+## Automation & Custom URL Scheme Reference
+
+QuickDL registers a custom URL scheme (default: `quickdl://`), allowing external launchers like **Raycast, Alfred, Apple Shortcuts, and shell scripts** to enqueue downloads directly.
 
 ### Endpoints
 
 | Action | URL Pattern |
 | :--- | :--- |
 | **Instant Video Download** (Default: MP4 / 4K-priority) | `quickdl://download?url=<encoded_url>` |
-| **Instant Audio Download** (Uses configured quick audio format) | `quickdl://download?url=<encoded_url>&mode=audio` |
+| **Instant Audio Download** (Configured quick audio format) | `quickdl://download?url=<encoded_url>&mode=audio` |
 | **Download with Explicit Format & Resolution** | `quickdl://download?url=<encoded_url>&format=mkv&resolution=1080` |
 | **Download with Explicit Audio Format** | `quickdl://download?url=<encoded_url>&format=mp3` |
 | **Open Playlist Selection Sheet** | `quickdl://playlist?url=<encoded_url>` |
-| **Background Wakeup for Local Bridge** | `quickdl://wakeup` |
+| **Background Wakeup & Local Bridge Startup** | `quickdl://wakeup` |
 
 ### Query Parameters
 
 | Parameter | Accepted Values | Description |
 | :--- | :--- | :--- |
-| `url` | `https://...` *(required)* | Target media or playlist URL (percent-encoding recommended) |
-| `mode` | `video`, `audio` | Media mode (`format` takes precedence if both are specified) |
+| `url` | `https://...` *(required)* | Target video or playlist URL (percent-encoding recommended) |
+| `mode` | `video`, `audio` | Media type (`format` takes precedence if both are provided) |
 | `format` | `mp4`, `mkv`, `webm`, `m4a`, `mp3`, `wav`, `flac` | Explicit output container format |
 | `resolution` | `2160`, `1440`, `1080`, `720`, `best` | Maximum video height cap |
 | `playlist` | `select`, `1`, `true` | Forces opening the playlist selection sheet even on `/download` |
@@ -193,76 +185,101 @@ open "quickdl://download?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DdQw4w9W
 
 ---
 
-## Configuration, Data Storage & Rebranding
+## Data Storage & Filename Templates
 
 ### Application Data Directory
-App settings (`settings.json`) and download history (`history.json`) are stored locally as JSON files in:
+Settings, history, managed CLI binaries, and cached extension cookies are stored under:
 
 ```text
 ~/Library/Application Support/com.personal.quickdl/
+├── settings.json    # User preferences
+├── history.json     # Download history records
+├── bin/             # Managed standalone yt-dlp & ffmpeg binaries
+└── Cookies/         # Domain-merged browser extension cookies (0700 / 0600 permissions)
 ```
 
 ### Filename Templates
-Under **Settings (`設定`) > General (`一般`)**, you can customize the `yt-dlp` output filename template (default: `%(title)s.%(ext)s`) or pick from built-in presets:
+Under **Settings (`設定`) > General (`一般`)**, you can customize the `yt-dlp` output template (default: `%(title)s.%(ext)s`) or pick a preset:
 - `%(title)s.%(ext)s` — Title only (Default)
 - `%(uploader)s - %(title)s.%(ext)s` — Uploader - Title
 - `%(upload_date)s_%(title)s.%(ext)s` — Upload Date_Title
 - `%(title)s [%(id)s].%(ext)s` — Title with Video ID
 
-### Rebranding (Changing App Name, Bundle ID, or URL Scheme)
-All branding identifiers are centralized in `Config/AppBranding.xcconfig`. Edit these values and rebuild in Xcode to automatically update the window title, menu bar label, `Info.plist`, and registered URL scheme across the entire app:
+---
+
+## For Developers (Building from Source, DMG Packaging & Structure)
+
+### Build Requirements
+
+| Component | Requirement |
+| :--- | :--- |
+| **OS** | macOS 14.0 (Sonoma) or later |
+| **Toolchain** | Xcode 26.0 or later (Swift 6.0) |
+| **Optional Tool** | `xcodegen` (when regenerating `.xcodeproj` from `project.yml` or running `package_dmg.sh`) |
+
+### Building & Testing in Xcode
+```bash
+# Open in Xcode to Build & Run (⌘R) or run Unit Tests (⌘U)
+open QuickDL.xcodeproj
+
+# Regenerate QuickDL.xcodeproj after editing project.yml
+xcodegen generate
+
+# Rebuild unpacked & zipped browser extension packages (extension/dist/)
+./extension/package.sh
+```
+
+### Packaging a Distributable DMG
+`scripts/package_dmg.sh` builds the browser extensions, compiles a clean Release build, bundles the extensions inside the `.app`, signs & verifies the bundle, and creates a compressed `.dmg` at `dist/QuickDL-<VERSION>.dmg`:
+
+```bash
+# Local / ad-hoc signed DMG build
+bash scripts/package_dmg.sh
+
+# Universal Binary + Developer ID signing + Apple Notarization
+ARCHS="arm64 x86_64" \
+CODESIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" \
+NOTARY_PROFILE="QuickDLNotary" \
+bash scripts/package_dmg.sh
+```
+
+### Rebranding (App Name, Bundle ID & URL Scheme)
+All branding identifiers are centralized in `Config/AppBranding.xcconfig`. Edit these values and rebuild to update the window title, menu bar label, `Info.plist`, registered URL scheme, and GitHub Releases update repository across the app:
 
 ```ini
 APP_DISPLAY_NAME = QuickDL
 APP_BUNDLE_ID = com.personal.quickdl
 APP_URL_SCHEME = quickdl
 APP_GITHUB_REPO = azukiba1005/QuickDL
-APP_VERSION = 0.1.0
-APP_BUILD_NUMBER = 1
+APP_VERSION = 0.2.0
+APP_BUILD_NUMBER = 2
 ```
 
-> If you change `APP_URL_SCHEME`, remember to update the **URL Scheme Name** field in the browser extension's Options page as well (you can verify connectivity using the **Test Connection** button).
+> If you customize `APP_URL_SCHEME`, update the **URL Scheme Name (`MacアプリのURLスキーム名`)** in the browser extension's Options page to match.
 
----
-
-## Project Structure
+### Project Structure
 
 ```text
 .
 ├── Config/
-│   └── AppBranding.xcconfig       # Centralized app name, Bundle ID, version, and URL scheme
+│   └── AppBranding.xcconfig       # Centralized app name, Bundle ID, URL scheme, and version
 ├── QuickDL/
 │   ├── App/                       # App entry point, AppState, and global constants
-│   ├── Models/                    # Data models for tasks, settings, history, options, and playlists
-│   ├── Services/                  # yt-dlp runner, output parser, queue manager, cookie resolver, URL router
-│   ├── Views/                     # Liquid Glass SwiftUI views (Main window, Menu bar, Settings, History)
+│   ├── Models/                    # Data models for tasks, settings, history, options, and cookies
+│   ├── Services/                  # yt-dlp runner, parser, queue, local extension bridge, auto binary installer
+│   │   └── Update/                # GitHub Releases update checker & in-app DMG self-updater
+│   ├── Views/                     # Liquid Glass SwiftUI views (with macOS 14 Material compatibility)
 │   └── Resources/                 # Info.plist, Entitlements, and Assets.xcassets
-├── QuickDLTests/                  # Unit tests for command building, output parsing, and URL routing
-├── extension/                     # Companion Chrome / Firefox WebExtension (Manifest V3)
-│   ├── manifests/                 # Browser-specific Manifest V3 files
-│   ├── package.sh                 # Build & ZIP packaging script outputting to extension/dist/
-│   └── dist/                      # Ready-to-load unpacked & zipped extensions (chrome / firefox)
+├── QuickDLTests/                  # Swift Testing / XCTest unit test suite
+├── extension/                     # Companion Chrome / Vivaldi / Firefox / Floorp extension (Manifest V3)
+│   ├── manifests/                 # Browser-specific Manifest V3 definitions
+│   ├── package.sh                 # Packaging script outputting unpacked & ZIP builds to extension/dist/
+│   └── dist/                      # Ready-to-load extension builds (chrome / firefox / zip)
+├── scripts/
+│   └── package_dmg.sh             # Release build, extension bundling, code-signing & DMG packaging script
 ├── project.yml                    # XcodeGen project specification
 └── QuickDL.xcodeproj              # Xcode project
 ```
-
----
-
-## Troubleshooting
-
-- **`yt-dlp` or `ffmpeg` is shown as "Not Detected" (`未検出`)**
-  - Run `brew install yt-dlp ffmpeg` in Terminal, then click **Re-detect Binaries (`バイナリを再検出`)** under **Settings > Tools (`設定 > ツール`)**. If installed outside `/opt/homebrew/bin` or `/usr/local/bin`, click **Browse… (`参照…`)** to select the executable manually.
-- **Downloads fail after an upstream website change**
-  - Updating `yt-dlp` resolves most extractor issues:
-    ```bash
-    brew upgrade yt-dlp
-    ```
-  - Click the **Detailed Log (`詳細ログ`)** link on any failed queue item to inspect and copy the full `yt-dlp` output.
-- **Selected 4K, but the downloaded MP4 is 1080p**
-  - The default codec mode (**QuickTime-Compatible H.264/AAC**) prioritizes H.264 streams for native QuickTime Player compatibility—and many platforms cap H.264 streams at 1080p. To prioritize 4K resolution, expand **Advanced Options (`詳細オプション`)** and switch **Video Codec (`映像コーデック`)** to **Resolution-First (`解像度最優先 (VP9/AV1含む)`)**, `VP9`, or `AV1`.
-- **Clicking the browser extension does not trigger the Mac app**
-  1. Make sure you have launched `QuickDL.app` at least once so macOS registers the URL scheme.
-  2. Open the extension's Options page, confirm the URL scheme matches `quickdl` (or your custom `APP_URL_SCHEME`), and click the **Test Connection (`連携テストを実行`)** button.
 
 ---
 
