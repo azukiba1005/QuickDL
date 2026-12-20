@@ -228,7 +228,22 @@ struct URLInputBarView: View {
             }
         }
         .onAppear {
+            requestURLFieldFocus()
+        }
+        .onChange(of: appState.urlInputFocusRequestID) { _, _ in
+            requestURLFieldFocus()
+        }
+    }
+
+    private func requestURLFieldFocus() {
+        isURLFieldFocused = false
+        Task { @MainActor in
+            await Task.yield()
             isURLFieldFocused = true
+            try? await Task.sleep(for: .milliseconds(40))
+            if !isURLFieldFocused {
+                isURLFieldFocused = true
+            }
         }
     }
 }

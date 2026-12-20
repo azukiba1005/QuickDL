@@ -33,6 +33,7 @@ final class AppState {
     var binaryStatus = BinaryStatus()
     var isCheckingBinaries = true
     var urlInput: String = ""
+    var urlInputFocusRequestID: Int = 0
     var validationMessage: String?
     var transientToastMessage: String?
     var isShowingSettingsSheet = false
@@ -526,14 +527,124 @@ final class AppState {
         advancedOptions = .defaultVideo4K
     }
 
-    func pasteFromClipboard() {
-        if let text = NSPasteboard.general.string(forType: .string)?
+    func pasteFromClipboard(pasteboard: NSPasteboard = .general) {
+        if let text = pasteboard.string(forType: .string)?
             .trimmingCharacters(in: .whitespacesAndNewlines),
            !text.isEmpty {
             urlInput = text
             validationMessage = nil
             clipboardMonitor.markConsumed(text)
         }
+    }
+
+    func validatedClipboardURL(pasteboard: NSPasteboard = .general) -> String? {
+        guard let raw = pasteboard.string(forType: .string)?
+            .trimmingCharacters(in: .whitespacesAndNewlines),
+              !raw.isEmpty,
+              DownloadQueueManager.isValidSupportedURL(raw) else {
+            return nil
+        }
+        return raw
+    }
+
+    func focusMainURLInput(
+        clearExisting: Bool = false,
+        openWindowAction: (@MainActor () -> Void)? = nil
+    ) {
+        activeSection = .queue
+        if clearExisting {
+            urlInput = ""
+            validationMessage = nil
+        }
+        showMainWindow(section: .queue, openWindowAction: openWindowAction)
+        urlInputFocusRequestID &+= 1
+    }
+
+    func showMainWindow(
+        section: MainWorkspaceSection? = nil,
+        openWindowAction: (@MainActor () -> Void)? = nil
+    ) {
+        if let section {
+            activeSection = section
+        }
+        if let openWindowAction {
+            openWindowAction()
+        } else {
+            ensureMainWindowVisible(activateApp: true)
+        }
+        NSApplication.shared.activate(ignoringOtherApps: true)
+        bringMainWindowToFrontIfPresent()
+    }
+
+    func downloadVideoFromClipboard(
+        openWindowAction: (@MainActor () -> Void)? = nil,
+        pasteboard: NSPasteboard = .general
+    ) {
+        showMainWindow(section: .queue, openWindowAction: openWindowAction)
+        guard let clipURL = validatedClipboardURL(pasteboard: pasteboard) else {
+            showToast("クリップボードに有効な http(s) URL がありません")
+            return
+        }
+        if PlaylistService.classifyURL(clipURL) == .purePlaylist {
+            urlInput = clipURL
+            Task {
+                await openPlaylistSelector(urlOverride: clipURL, preferredOptions: .defaultVideo4K)
+            }
+            return
+        }
+        submitQuickVideo(urlOverride: clipURL)
+        showToast("クリップボードのURLを動画ダウンロードに追加しました")
+    }
+
+    func downloadAudioFromClipboard(
+        openWindowAction: (@MainActor () -> Void)? = nil,
+        pasteboard: NSPasteboard = .general
+    ) {
+        showMainWindow(section: .queue, openWindowAction: openWindowAction)
+        guard let clipURL = validatedClipboardURL(pasteboard: pasteboard) else {
+            showToast("クリップボードに有効な http(s) URL がありません")
+            return
+        }
+        let audioOptions = DownloadOptions.quickAudio(format: settings.quickAudioFormat)
+        if PlaylistService.classifyURL(clipURL) == .purePlaylist {
+            urlInput = clipURL
+            Task {
+                await openPlaylistSelector(urlOverride: clipURL, preferredOptions: audioOptions)
+            }
+            return
+        }
+        submitQuickAudio(urlOverride: clipURL)
+        showToast("クリップボードのURLを音声ダウンロード (\(settings.quickAudioFormat.displayName)) に追加しました")
+    }
+
+    func openPlaylistSelectorFromMenu(
+        openWindowAction: (@MainActor () -> Void)? = nil,
+        pasteboard: NSPasteboard = .general
+    ) async {
+        guard !isFetchingPlaylist else { return }
+        if isShowingSettingsSheet {
+            isShowingSettingsSheet = false
+        }
+        showMainWindow(section: .queue, openWindowAction: openWindowAction)
+
+        let trimmedInput = urlInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmedInput.isEmpty {
+            guard DownloadQueueManager.isValidSupportedURL(trimmedInput) else {
+                validationMessage = "有効な http:// または https:// のURLを入力してください。"
+                showToast("入力欄のURLが有効な http(s) 形式ではありません")
+                return
+            }
+            await openPlaylistSelector(urlOverride: trimmedInput)
+            return
+        }
+
+        guard let clipURL = validatedClipboardURL(pasteboard: pasteboard) else {
+            validationMessage = "プレイリストのURLを入力またはコピーしてください。"
+            showToast("URL入力欄およびクリップボードに有効なURLがありません")
+            return
+        }
+        urlInput = clipURL
+        await openPlaylistSelector(urlOverride: clipURL)
     }
 
     func chooseDownloadDirectory() {
@@ -553,6 +664,10 @@ final class AppState {
     func openDownloadDirectoryInFinder() {
         let expanded = (settings.downloadDirectoryPath as NSString).expandingTildeInPath
         NSWorkspace.shared.open(URL(fileURLWithPath: expanded, isDirectory: true))
+    }
+
+    func openAppSupportDirectoryInFinder() {
+        NSWorkspace.shared.open(AppConstants.appSupportDirectory)
     }
 
     func showToast(_ message: String) {
@@ -596,14 +711,42 @@ final class AppState {
         }
     }
 
-    private func hasVisibleMainWindow() -> Bool {
+    private func isMainWindow(_ window: NSWindow) -> Bool {
         let helpTitle = "\(AppConstants.appName) ヘルプ"
-        return NSApplication.shared.windows.contains { window in
-            window.isVisible
-                && window.canBecomeMain
-                && !(window is NSPanel)
-                && window.title != helpTitle
-                && !(window.identifier?.rawValue.contains("help") == true)
+        let rawID = window.identifier?.rawValue ?? ""
+        guard window.canBecomeMain,
+              !(window is NSPanel),
+              window.title != helpTitle,
+              !rawID.contains("help"),
+              !rawID.lowercased().contains("settings") else {
+            return false
+        }
+        return true
+    }
+
+    private func bringMainWindowToFrontIfPresent() {
+        if let window = NSApplication.shared.windows.first(where: { isMainWindow($0) }) {
+            if window.isMiniaturized {
+                window.deminiaturize(nil)
+            }
+            window.makeKeyAndOrderFront(nil)
+            return
+        }
+        Task { @MainActor [weak self] in
+            await Task.yield()
+            guard let self else { return }
+            if let window = NSApplication.shared.windows.first(where: { self.isMainWindow($0) }) {
+                if window.isMiniaturized {
+                    window.deminiaturize(nil)
+                }
+                window.makeKeyAndOrderFront(nil)
+            }
+        }
+    }
+
+    private func hasVisibleMainWindow() -> Bool {
+        NSApplication.shared.windows.contains { window in
+            window.isVisible && isMainWindow(window)
         }
     }
 
@@ -613,6 +756,7 @@ final class AppState {
         }
         if activateApp {
             NSApplication.shared.activate(ignoringOtherApps: true)
+            bringMainWindowToFrontIfPresent()
         }
     }
 

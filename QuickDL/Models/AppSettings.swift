@@ -34,6 +34,9 @@ final class AppSettings {
         didSet { save() }
     }
 
+    @ObservationIgnored
+    var onMaxConcurrentDownloadsChanged: (() -> Void)?
+
     var maxConcurrentDownloads: Int {
         didSet {
             let clamped = min(max(maxConcurrentDownloads, 1), 8)
@@ -42,6 +45,9 @@ final class AppSettings {
                 return
             }
             save()
+            if maxConcurrentDownloads != oldValue {
+                onMaxConcurrentDownloadsChanged?()
+            }
         }
     }
 

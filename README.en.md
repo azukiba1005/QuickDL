@@ -98,6 +98,7 @@ Installing the bundled browser extension enables 1-click downloads from any vide
 - **1-Click `yt-dlp` Updates**: Keep up with upstream video site changes by updating `yt-dlp` and `ffmpeg` in one click under **Settings (`設定`) > Tools (`ツール`)**.
 - **Built-In Self-Updater**: Automatically checks GitHub Releases on launch (or manually) to download and install new `.dmg` releases from inside the app.
 - **In-App Native Help Window (`⌘?`)**: Open **Help > QuickDL Help** or click the `?` toolbar button for a searchable 2-pane guide with direct actions for exporting the browser extension, copying URL scheme templates, and updating `yt-dlp` / `ffmpeg`.
+- **Full Native Menu Bar & Keyboard Shortcuts**: Complete macOS menu bar localization (`ja` / `en`) with rich keyboard shortcuts for instant clipboard video/audio downloads (`⇧⌘V` / `⌥⌘V`), URL bar focus (`⌘N` / `⌘L`), batch queue pause/resume/retry/clear (`⌥⌘P` / `⌥⌘R` / `⇧⌘K`), and quick switching for concurrency limits, audio formats, and Cookie sources.
 
 ---
 
@@ -252,8 +253,8 @@ APP_DISPLAY_NAME = QuickDL
 APP_BUNDLE_ID = com.personal.quickdl
 APP_URL_SCHEME = quickdl
 APP_GITHUB_REPO = azukiba1005/QuickDL
-APP_VERSION = 0.3.1
-APP_BUILD_NUMBER = 4
+APP_VERSION = 1.0.0
+APP_BUILD_NUMBER = 5
 ```
 
 > If you customize `APP_URL_SCHEME`, update the **URL Scheme Name (`MacアプリのURLスキーム名`)** in the browser extension's Options page to match.

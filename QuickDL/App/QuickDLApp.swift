@@ -20,6 +20,13 @@ final class QuickDLAppDelegate: NSObject, NSApplicationDelegate {
         AppState.shared.handleIncomingURLs(urls)
     }
 
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !flag {
+            AppState.shared.showMainWindow()
+        }
+        return true
+    }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         if AppState.shared.isTerminatingForUpdate {
             return true
@@ -41,7 +48,7 @@ struct QuickDLApp: App {
     var body: some Scene {
         @Bindable var settings = appState.settings
 
-        WindowGroup(AppConstants.appName, id: "main") {
+        Window(AppConstants.appName, id: "main") {
             MainWindowView(appState: appState)
                 .task {
                     await appState.bootstrap()
@@ -50,7 +57,6 @@ struct QuickDLApp: App {
                     appState.handleIncomingURL(incomingURL)
                 }
         }
-        .handlesExternalEvents(matching: Set(["main"]))
         .windowToolbarStyle(.unified(showsTitle: true))
         .defaultSize(width: 840, height: 670)
         .commands {
@@ -77,47 +83,6 @@ struct QuickDLApp: App {
 
         Settings {
             QuickSettingsSheet(appState: appState, isStandaloneWindow: true)
-        }
-    }
-}
-
-struct QuickDLCommands: Commands {
-    @Bindable var appState: AppState
-    @Environment(\.openWindow) private var openWindow
-
-    var body: some Commands {
-        CommandGroup(after: .appInfo) {
-            Button("アップデートを確認…") {
-                Task {
-                    await appState.checkForUpdates(userInitiated: true)
-                }
-            }
-            .disabled(appState.isCheckingForUpdates)
-        }
-
-        CommandGroup(replacing: .help) {
-            Button("\(AppConstants.appName) ヘルプ") {
-                appState.openHelpWindow {
-                    openWindow(id: "help")
-                }
-            }
-            .keyboardShortcut("?", modifiers: .command)
-
-            Divider()
-
-            Button("ブラウザ拡張フォルダを書き出す…") {
-                appState.exportBundledExtensionFromUI()
-            }
-
-            Divider()
-
-            Button("GitHub リポジトリを開く") {
-                NSWorkspace.shared.open(AppConstants.githubRepositoryURL)
-            }
-
-            Button("不具合・要望を報告…") {
-                NSWorkspace.shared.open(AppConstants.githubIssuesURL)
-            }
         }
     }
 }

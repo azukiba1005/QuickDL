@@ -10,6 +10,10 @@ options:
   deploymentTarget:
     macOS: "14.0"
   xcodeVersion: "26.0"
+  developmentLanguage: ja
+  knownRegions:
+    - ja
+    - en
   createIntermediateGroups: true
   generateEmptyDirectories: true
 
@@ -37,6 +41,10 @@ targets:
     info:
       path: QuickDL/Resources/Info.plist
       properties:
+        CFBundleDevelopmentRegion: ja
+        CFBundleLocalizations:
+          - ja
+          - en
         CFBundleDisplayName: "$(APP_DISPLAY_NAME)"
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"

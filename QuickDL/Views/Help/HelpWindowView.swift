@@ -67,6 +67,12 @@ struct HelpWindowView: View {
                 appState.selectedHelpTopicID = firstMatch.id
             }
         }
+        .onChange(of: appState.selectedHelpTopicID) { _, newTopicID in
+            if isSearching && !searchResults.contains(where: { $0.id == newTopicID }) {
+                searchQuery = ""
+            }
+            scrollTargetSectionID = "topic-top-\(newTopicID)"
+        }
     }
 
     // MARK: - Left Sidebar

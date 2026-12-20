@@ -24,6 +24,9 @@ final class DownloadQueueManager {
     init(settings: AppSettings, historyStore: HistoryStore? = nil) {
         self.settings = settings
         self.historyStore = historyStore
+        settings.onMaxConcurrentDownloadsChanged = { [weak self] in
+            self?.scheduleNextIfNeeded()
+        }
     }
 
     var filteredTasks: [DownloadTaskItem] {
@@ -49,6 +52,22 @@ final class DownloadQueueManager {
 
     var completedCount: Int {
         tasks.filter { $0.status == .completed }.count
+    }
+
+    var pausableCount: Int {
+        tasks.filter { $0.status.isActive || $0.status == .queued }.count
+    }
+
+    var resumableCount: Int {
+        tasks.filter { $0.status == .paused }.count
+    }
+
+    var retryableCount: Int {
+        tasks.filter { $0.status == .failed || $0.status == .cancelled }.count
+    }
+
+    var clearableCount: Int {
+        tasks.filter { $0.status == .completed || $0.status == .cancelled }.count
     }
 
     @discardableResult
@@ -120,13 +139,53 @@ final class DownloadQueueManager {
 
     func pause(taskID: UUID) {
         guard let item = tasks.first(where: { $0.id == taskID }) else { return }
-        if item.status == .queued {
+        if item.status == .queued && activeRunners[taskID] == nil {
             item.status = .paused
-            return
-        }
-        if let runner = activeRunners[taskID] {
             item.speedText = ""
             item.etaText = ""
+            return
+        }
+        if let runner = activeRunners.removeValue(forKey: taskID) {
+            item.status = .paused
+            item.isProgressIndeterminate = false
+            item.speedText = ""
+            item.etaText = ""
+            runner.stop(reason: .pause)
+            scheduleNextIfNeeded()
+        } else if item.status.isActive {
+            item.status = .paused
+            item.isProgressIndeterminate = false
+            item.speedText = ""
+            item.etaText = ""
+        }
+    }
+
+    func pauseAll() {
+        // 1. 待機中のタスクを先にすべて .paused にして、実行中ランナー停止時に後続タスクが走り出さないようにする
+        for item in tasks where item.status == .queued && activeRunners[item.id] == nil {
+            item.status = .paused
+            item.speedText = ""
+            item.etaText = ""
+        }
+
+        // 2. ランナー未割当の進行中タスク（テスト・モック状態含む）も一時停止にする
+        for item in tasks where item.status.isActive && activeRunners[item.id] == nil {
+            item.status = .paused
+            item.isProgressIndeterminate = false
+            item.speedText = ""
+            item.etaText = ""
+        }
+
+        // 3. 実行中ランナーを切り離したうえで .pause 停止する
+        let running = activeRunners
+        activeRunners.removeAll()
+        for (taskID, runner) in running {
+            if let item = tasks.first(where: { $0.id == taskID }) {
+                item.status = .paused
+                item.isProgressIndeterminate = false
+                item.speedText = ""
+                item.etaText = ""
+            }
             runner.stop(reason: .pause)
         }
     }
@@ -139,22 +198,48 @@ final class DownloadQueueManager {
         scheduleNextIfNeeded()
     }
 
+    func resumeAll() {
+        for item in tasks where item.status == .paused {
+            item.status = .queued
+            item.errorMessage = nil
+        }
+        scheduleNextIfNeeded()
+    }
+
     func cancel(taskID: UUID) {
         guard let item = tasks.first(where: { $0.id == taskID }) else { return }
-        if item.status == .queued || item.status == .paused {
+        if let runner = activeRunners.removeValue(forKey: taskID) {
             item.status = .cancelled
+            item.isProgressIndeterminate = false
             item.speedText = ""
             item.etaText = ""
+            runner.stop(reason: .cancel)
+            scheduleNextIfNeeded()
             return
         }
-        if let runner = activeRunners[taskID] {
-            runner.stop(reason: .cancel)
+        if item.status == .queued || item.status == .paused || item.status.isActive {
+            item.status = .cancelled
+            item.isProgressIndeterminate = false
+            item.speedText = ""
+            item.etaText = ""
         }
     }
 
     func retry(taskID: UUID) {
         guard let item = tasks.first(where: { $0.id == taskID }) else { return }
         guard activeRunners[taskID] == nil else { return }
+        resetTaskForRetry(item)
+        scheduleNextIfNeeded()
+    }
+
+    func retryAllFailed() {
+        for item in tasks where (item.status == .failed || item.status == .cancelled) && activeRunners[item.id] == nil {
+            resetTaskForRetry(item)
+        }
+        scheduleNextIfNeeded()
+    }
+
+    private func resetTaskForRetry(_ item: DownloadTaskItem) {
         item.status = .queued
         item.progress = 0.0
         item.isProgressIndeterminate = false
@@ -164,14 +249,15 @@ final class DownloadQueueManager {
         item.etaText = ""
         item.errorMessage = nil
         item.recentLogs.removeAll()
-        scheduleNextIfNeeded()
     }
 
     func remove(taskID: UUID) {
-        if let runner = activeRunners[taskID] {
-            runner.stop(reason: .cancel)
-        }
+        let removedRunner = activeRunners.removeValue(forKey: taskID)
+        removedRunner?.stop(reason: .cancel)
         tasks.removeAll { $0.id == taskID }
+        if removedRunner != nil {
+            scheduleNextIfNeeded()
+        }
     }
 
     func clearCompleted() {
@@ -278,6 +364,8 @@ final class DownloadQueueManager {
             )
             defer { resolvedCookies.cleanupTemporaryFile() }
 
+            guard self.activeRunners[taskID] === runner else { return }
+
             let arguments = YtDlpCommandBuilder.buildArguments(
                 url: itemURL,
                 options: itemOptions,
@@ -295,18 +383,24 @@ final class DownloadQueueManager {
                 ) { [weak self] line in
                     let event = YtDlpOutputParser.parse(line: line)
                     Task { @MainActor [weak self] in
-                        self?.apply(event: event, rawLine: line, to: taskID)
+                        self?.apply(event: event, rawLine: line, to: taskID, runner: runner)
                     }
                 }
-                self.finishTask(taskID: taskID, result: result)
+                self.finishTask(taskID: taskID, runner: runner, result: result)
             } catch {
-                self.failTask(taskID: taskID, message: error.localizedDescription)
+                self.failTask(taskID: taskID, runner: runner, message: error.localizedDescription)
             }
         }
     }
 
-    private func apply(event: YtDlpParsedEvent, rawLine: String, to taskID: UUID) {
-        guard let item = tasks.first(where: { $0.id == taskID }) else { return }
+    private func apply(
+        event: YtDlpParsedEvent,
+        rawLine: String,
+        to taskID: UUID,
+        runner: YtDlpProcessRunner
+    ) {
+        guard activeRunners[taskID] === runner,
+              let item = tasks.first(where: { $0.id == taskID }) else { return }
 
         switch event {
         case let .metadata(title, thumbnailURL, uploader, duration, resolution):
@@ -379,7 +473,8 @@ final class DownloadQueueManager {
         }
     }
 
-    private func finishTask(taskID: UUID, result: ProcessRunResult) {
+    private func finishTask(taskID: UUID, runner: YtDlpProcessRunner, result: ProcessRunResult) {
+        guard activeRunners[taskID] === runner else { return }
         activeRunners.removeValue(forKey: taskID)
         defer { scheduleNextIfNeeded() }
 
@@ -410,7 +505,8 @@ final class DownloadQueueManager {
         }
     }
 
-    private func failTask(taskID: UUID, message: String) {
+    private func failTask(taskID: UUID, runner: YtDlpProcessRunner, message: String) {
+        guard activeRunners[taskID] === runner else { return }
         activeRunners.removeValue(forKey: taskID)
         defer { scheduleNextIfNeeded() }
 
