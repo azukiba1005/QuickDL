@@ -135,6 +135,17 @@ struct MenuBarPopoverView: View {
                 .disabled(appState.isCheckingForUpdates)
                 .help("アップデートを確認…")
 
+                Button {
+                    appState.openHelpWindow {
+                        openWindow(id: "help")
+                    }
+                } label: {
+                    Image(systemName: "questionmark.circle")
+                }
+                .adaptiveGlassButton()
+                .controlSize(.small)
+                .help("\(AppConstants.appName) ヘルプを開く")
+
                 Spacer()
 
                 Button("終了") {
@@ -146,7 +157,15 @@ struct MenuBarPopoverView: View {
             }
         }
         .padding(14)
-        .frame(width: 330)
+        .frame(width: 340)
+        .onAppear {
+            appState.requestOpenMainWindow = {
+                openWindow(id: "main")
+            }
+            appState.requestOpenHelpWindow = {
+                openWindow(id: "help")
+            }
+        }
     }
 
     private func triggerQuickDownload(audioOnly: Bool) {

@@ -57,7 +57,7 @@ struct MainWindowView: View {
             .animation(.snappy(duration: 0.25), value: appState.clipboardMonitor.detectedURL)
             .animation(.snappy(duration: 0.25), value: appState.binaryStatus.isReady)
 
-            if let toast = appState.transientToastMessage {
+            if let toast = appState.transientToastMessage, !appState.isShowingSettingsSheet {
                 toastOverlay(message: toast)
                     .padding(.bottom, 18)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -68,11 +68,15 @@ struct MainWindowView: View {
             }
         }
         .animation(.snappy(duration: 0.22), value: appState.transientToastMessage)
+        .animation(.snappy(duration: 0.22), value: appState.isShowingSettingsSheet)
         .frame(minWidth: 720, minHeight: 500)
         .adaptiveWindowContainerBackground()
         .onAppear {
             appState.requestOpenMainWindow = {
                 openWindow(id: "main")
+            }
+            appState.requestOpenHelpWindow = {
+                openWindow(id: "help")
             }
         }
         .toolbar {
@@ -102,6 +106,15 @@ struct MainWindowView: View {
                     Label("設定", systemImage: "gearshape")
                 }
                 .help("設定を開く")
+
+                Button {
+                    appState.openHelpWindow {
+                        openWindow(id: "help")
+                    }
+                } label: {
+                    Label("ヘルプ", systemImage: "questionmark.circle")
+                }
+                .help("\(AppConstants.appName) ヘルプを開く (⌘?)")
             }
         }
         .sheet(isPresented: $appState.isShowingSettingsSheet) {

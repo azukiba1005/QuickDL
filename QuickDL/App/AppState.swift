@@ -49,7 +49,12 @@ final class AppState {
     // セルフアップデート状態
     var isCheckingForUpdates = false
     var activeUpdateRelease: UpdateRelease?
+    var lastUpdateCheckStatus: UpdateStatus?
     var lastUpdateCheckMessage: String?
+
+    // ヘルプウインドウ選択・起動フック
+    var selectedHelpTopicID: String = "quick-start"
+    var requestOpenHelpWindow: (@MainActor () -> Void)?
 
     // Phase 3: 外部URLスキーム重複受信防止 & ウィンドウ復帰フック
     var requestOpenMainWindow: (@MainActor () -> Void)?
@@ -165,12 +170,23 @@ final class AppState {
         }
     }
 
-    func checkForUpdates(userInitiated: Bool) async {
+    func checkForUpdates(userInitiated: Bool, suppressToast: Bool = false) async {
+        await performUpdateCheck(userInitiated: userInitiated, suppressToast: suppressToast) {
+            await UpdateChecker.check()
+        }
+    }
+
+    func performUpdateCheck(
+        userInitiated: Bool,
+        suppressToast: Bool = false,
+        checker: () async -> UpdateStatus
+    ) async {
         guard !isCheckingForUpdates else { return }
         isCheckingForUpdates = true
         defer { isCheckingForUpdates = false }
 
-        let status = await UpdateChecker.check()
+        let status = await checker()
+        lastUpdateCheckStatus = status
         lastUpdateCheckMessage = status.userMessage
 
         switch status {
@@ -180,11 +196,15 @@ final class AppState {
             if !userInitiated && !skipped.isEmpty && skipped == candidate {
                 return
             }
+            if isShowingSettingsSheet {
+                isShowingSettingsSheet = false
+                try? await Task.sleep(for: .milliseconds(250))
+            }
             ensureMainWindowVisible(activateApp: true)
             activeUpdateRelease = release
 
         case .upToDate, .noRelease, .rateLimited, .offline, .failed:
-            if userInitiated {
+            if userInitiated && !suppressToast && !isShowingSettingsSheet {
                 showToast(status.userMessage)
             }
         }
@@ -493,9 +513,45 @@ final class AppState {
         }
     }
 
+    func openHelpWindow(
+        topicID: String? = nil,
+        openAction: (@MainActor () -> Void)? = nil
+    ) {
+        if let topicID {
+            selectedHelpTopicID = topicID
+        }
+        if let openAction {
+            openAction()
+        } else {
+            requestOpenHelpWindow?()
+        }
+        NSApplication.shared.activate(ignoringOtherApps: true)
+        bringHelpWindowToFrontIfPresent()
+    }
+
+    private func bringHelpWindowToFrontIfPresent() {
+        let helpTitle = "\(AppConstants.appName) ヘルプ"
+        Task { @MainActor in
+            await Task.yield()
+            if let window = NSApplication.shared.windows.first(where: {
+                $0.title == helpTitle || ($0.identifier?.rawValue.contains("help") == true)
+            }) {
+                if window.isMiniaturized {
+                    window.deminiaturize(nil)
+                }
+                window.makeKeyAndOrderFront(nil)
+            }
+        }
+    }
+
     private func hasVisibleMainWindow() -> Bool {
-        NSApplication.shared.windows.contains { window in
-            window.isVisible && window.canBecomeMain && !(window is NSPanel)
+        let helpTitle = "\(AppConstants.appName) ヘルプ"
+        return NSApplication.shared.windows.contains { window in
+            window.isVisible
+                && window.canBecomeMain
+                && !(window is NSPanel)
+                && window.title != helpTitle
+                && !(window.identifier?.rawValue.contains("help") == true)
         }
     }
 

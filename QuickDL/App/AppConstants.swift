@@ -51,7 +51,18 @@ enum AppConstants {
     }
 
     static var releasesPageURL: URL {
-        URL(string: "https://github.com/\(githubRepo)/releases")!
+        URL(string: "https://github.com/\(githubRepo)/releases")
+            ?? URL(string: "https://github.com/azukiba1005/QuickDL/releases")!
+    }
+
+    static var githubRepositoryURL: URL {
+        URL(string: "https://github.com/\(githubRepo)")
+            ?? URL(string: "https://github.com/azukiba1005/QuickDL")!
+    }
+
+    static var githubIssuesURL: URL {
+        URL(string: "https://github.com/\(githubRepo)/issues")
+            ?? URL(string: "https://github.com/azukiba1005/QuickDL/issues")!
     }
 
     static var bundleIdentifier: String {

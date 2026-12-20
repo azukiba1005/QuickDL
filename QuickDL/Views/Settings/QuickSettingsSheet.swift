@@ -14,14 +14,14 @@ struct QuickSettingsSheet: View {
     @Bindable var appState: AppState
     let isStandaloneWindow: Bool
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openWindow) private var openWindow
     @State private var selectedTab: SettingsTab = .general
 
     var body: some View {
         @Bindable var settings = appState.settings
         VStack(spacing: 0) {
             // 上部セグメントナビゲーション（TabViewのタブ潰れを防ぎ、十分な横幅で全タブ名を表示）
-            HStack {
-                Spacer()
+            ZStack {
                 Picker("", selection: $selectedTab) {
                     ForEach(SettingsTab.allCases) { tab in
                         Text(tab.rawValue).tag(tab)
@@ -30,7 +30,21 @@ struct QuickSettingsSheet: View {
                 .pickerStyle(.segmented)
                 .labelsHidden()
                 .frame(width: 340)
-                Spacer()
+
+                HStack {
+                    Spacer()
+                    Button {
+                        appState.openHelpWindow {
+                            openWindow(id: "help")
+                        }
+                    } label: {
+                        Image(systemName: "questionmark.circle")
+                            .font(.system(size: 15))
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
+                    .help("\(AppConstants.appName) ヘルプを開く")
+                }
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 12)
@@ -149,20 +163,43 @@ struct QuickSettingsSheet: View {
 
                     Button("アップデートを確認…") {
                         Task {
-                            await appState.checkForUpdates(userInitiated: true)
+                            await appState.checkForUpdates(userInitiated: true, suppressToast: true)
                         }
                     }
                     .disabled(appState.isCheckingForUpdates)
                 }
 
                 if let msg = appState.lastUpdateCheckMessage {
-                    Text(msg)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    let presentation = updateStatusPresentation(for: appState.lastUpdateCheckStatus)
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Image(systemName: presentation.systemImage)
+                            .foregroundStyle(presentation.iconColor)
+                        Text(msg)
+                            .foregroundStyle(presentation.textColor)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .font(.caption)
                 }
             }
         }
         .formStyle(.grouped)
+    }
+
+    private func updateStatusPresentation(
+        for status: UpdateStatus?
+    ) -> (systemImage: String, iconColor: Color, textColor: Color) {
+        switch status {
+        case .upToDate:
+            return ("checkmark.circle.fill", .green, .secondary)
+        case .available:
+            return ("arrow.down.circle.fill", .accentColor, .primary)
+        case .noRelease:
+            return ("info.circle.fill", .secondary, .secondary)
+        case .rateLimited, .offline, .failed:
+            return ("exclamationmark.triangle.fill", .orange, .orange)
+        case nil:
+            return ("info.circle", .secondary, .secondary)
+        }
     }
 
     private func cookieTab(settings: AppSettings) -> some View {

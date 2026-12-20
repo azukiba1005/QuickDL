@@ -47,15 +47,14 @@ struct QuickDLApp: App {
         .windowToolbarStyle(.unified(showsTitle: true))
         .defaultSize(width: 840, height: 670)
         .commands {
-            CommandGroup(after: .appInfo) {
-                Button("アップデートを確認…") {
-                    Task {
-                        await appState.checkForUpdates(userInitiated: true)
-                    }
-                }
-                .disabled(appState.isCheckingForUpdates)
-            }
+            QuickDLCommands(appState: appState)
         }
+
+        Window("\(AppConstants.appName) ヘルプ", id: "help") {
+            HelpWindowView(appState: appState)
+        }
+        .defaultSize(width: 780, height: 560)
+        .windowToolbarStyle(.unified(showsTitle: true))
 
         MenuBarExtra(isInserted: $settings.showMenuBarIcon) {
             MenuBarPopoverView(appState: appState)
@@ -71,6 +70,47 @@ struct QuickDLApp: App {
 
         Settings {
             QuickSettingsSheet(appState: appState, isStandaloneWindow: true)
+        }
+    }
+}
+
+struct QuickDLCommands: Commands {
+    @Bindable var appState: AppState
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some Commands {
+        CommandGroup(after: .appInfo) {
+            Button("アップデートを確認…") {
+                Task {
+                    await appState.checkForUpdates(userInitiated: true)
+                }
+            }
+            .disabled(appState.isCheckingForUpdates)
+        }
+
+        CommandGroup(replacing: .help) {
+            Button("\(AppConstants.appName) ヘルプ") {
+                appState.openHelpWindow {
+                    openWindow(id: "help")
+                }
+            }
+            .keyboardShortcut("?", modifiers: .command)
+
+            Divider()
+
+            Button("ブラウザ拡張フォルダを書き出す…") {
+                appState.exportBundledExtensionFromUI()
+            }
+
+            Divider()
+
+            Button("GitHub リポジトリを開く") {
+                NSWorkspace.shared.open(AppConstants.githubRepositoryURL)
+            }
+
+            Button("不具合・要望を報告…") {
+                NSWorkspace.shared.open(AppConstants.githubIssuesURL)
+            }
         }
     }
 }
