@@ -60,7 +60,10 @@ final class AppUpdater: @unchecked Sendable {
 
     func performUpdate(
         release: UpdateRelease,
-        onPhase: @escaping @Sendable (UpdatePhase) -> Void
+        onPhase: @escaping @Sendable (UpdatePhase) -> Void,
+        onReadyToTerminate: @escaping @MainActor @Sendable () -> Void = {
+            AppState.shared.executeUpdateTermination()
+        }
     ) async {
         guard let dmgURL = release.dmgURL else {
             onPhase(.missingDmg)
@@ -74,6 +77,7 @@ final class AppUpdater: @unchecked Sendable {
         let stagedApp = workDir.appendingPathComponent("\(AppConstants.appName).app", isDirectory: true)
 
         var keepWorkDirForFallback = false
+        var didLaunchReplacementScript = false
 
         do {
             try FileManager.default.createDirectory(at: workDir, withIntermediateDirectories: true)
@@ -171,29 +175,35 @@ final class AppUpdater: @unchecked Sendable {
                 return
             }
 
-            // 4. バックグラウンドシェルスクリプトを起動して自身を終了
+            // 4. バックグラウンドシェルスクリプトを起動して即座にクリーンアップ＆自身を終了
             onPhase(.installing)
             try launchReplacementScript(workDir: workDir, stagedApp: stagedApp, targetApp: targetApp)
+            didLaunchReplacementScript = true
 
-            try? await Task.sleep(for: .milliseconds(250))
             await MainActor.run {
-                NSApp.terminate(nil)
+                onReadyToTerminate()
             }
         } catch is CancellationError {
-            if !keepWorkDirForFallback {
+            if !keepWorkDirForFallback && !didLaunchReplacementScript {
                 try? FileManager.default.removeItem(at: workDir)
             }
-            onPhase(.idle)
+            if !didLaunchReplacementScript {
+                onPhase(.idle)
+            }
         } catch let urlError as URLError where urlError.code == .cancelled {
-            if !keepWorkDirForFallback {
+            if !keepWorkDirForFallback && !didLaunchReplacementScript {
                 try? FileManager.default.removeItem(at: workDir)
             }
-            onPhase(.idle)
+            if !didLaunchReplacementScript {
+                onPhase(.idle)
+            }
         } catch {
-            if !keepWorkDirForFallback {
+            if !keepWorkDirForFallback && !didLaunchReplacementScript {
                 try? FileManager.default.removeItem(at: workDir)
             }
-            onPhase(.failed(error.localizedDescription))
+            if !didLaunchReplacementScript {
+                onPhase(.failed(error.localizedDescription))
+            }
         }
     }
 
@@ -231,36 +241,65 @@ final class AppUpdater: @unchecked Sendable {
         return true
     }
 
-    private func launchReplacementScript(workDir: URL, stagedApp: URL, targetApp: URL) throws {
-        let scriptURL = workDir.appendingPathComponent("apply_update.sh")
-        let pid = ProcessInfo.processInfo.processIdentifier
-
-        let script = """
+    static func buildReplacementScript(
+        oldPID: Int32,
+        workDirPath: String,
+        stagedAppPath: String,
+        targetAppPath: String
+    ) -> String {
+        """
         #!/bin/zsh
         set -u
-        OLD_PID="\(pid)"
-        WORK_DIR=\(Self.shellQuote(workDir.path))
-        STAGED_APP=\(Self.shellQuote(stagedApp.path))
-        TARGET_APP=\(Self.shellQuote(targetApp.path))
+        OLD_PID="\(oldPID)"
+        WORK_DIR=\(shellQuote(workDirPath))
+        STAGED_APP=\(shellQuote(stagedAppPath))
+        TARGET_APP=\(shellQuote(targetAppPath))
 
-        # 1. 現在のプロセス終了を待機（最大 12 秒）
-        for _ in {1..60}; do
+        # 1. 現在のプロセス通常終了を待機（最大 5 秒: 0.2s × 25）
+        for _ in {1..25}; do
           if ! kill -0 "$OLD_PID" 2>/dev/null; then
             break
           fi
           sleep 0.2
         done
 
-        # 2. 新しい .app で上書きして検疫属性を除去
+        # 2. まだ生存している場合は SIGTERM -> 最大 2 秒待機 -> SIGKILL で確実に終了させてポートとプロセスを解放
+        if kill -0 "$OLD_PID" 2>/dev/null; then
+          kill -TERM "$OLD_PID" 2>/dev/null || true
+          for _ in {1..10}; do
+            if ! kill -0 "$OLD_PID" 2>/dev/null; then
+              break
+            fi
+            sleep 0.2
+          done
+        fi
+
+        if kill -0 "$OLD_PID" 2>/dev/null; then
+          kill -KILL "$OLD_PID" 2>/dev/null || true
+          sleep 0.2
+        fi
+
+        # 3. 新しい .app で上書きして検疫属性を除去し、単一インスタンスとして再起動
         if rm -rf "$TARGET_APP" && /usr/bin/ditto "$STAGED_APP" "$TARGET_APP"; then
           /usr/bin/xattr -dr com.apple.quarantine "$TARGET_APP" 2>/dev/null || true
-          /usr/bin/open -n "$TARGET_APP"
+          /usr/bin/open "$TARGET_APP"
           rm -rf "$WORK_DIR"
         else
           # 万一置換に失敗した場合はステージングフォルダを Finder で開いて保護
           /usr/bin/open -R "$STAGED_APP"
         fi
         """
+    }
+
+    private func launchReplacementScript(workDir: URL, stagedApp: URL, targetApp: URL) throws {
+        let scriptURL = workDir.appendingPathComponent("apply_update.sh")
+        let pid = ProcessInfo.processInfo.processIdentifier
+        let script = Self.buildReplacementScript(
+            oldPID: pid,
+            workDirPath: workDir.path,
+            stagedAppPath: stagedApp.path,
+            targetAppPath: targetApp.path
+        )
 
         try script.write(to: scriptURL, atomically: true, encoding: .utf8)
         _ = Darwin.chmod(scriptURL.path, mode_t(0o755))

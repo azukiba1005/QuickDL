@@ -301,4 +301,135 @@ struct HelpAndUpdateUITests {
         #expect(reopenedHelpWin != nil)
         reopenedHelpWin?.close()
     }
+
+    // MARK: - 7. セルフアップデート置換スクリプト & 旧プロセス終了クリーンアップ回帰テスト
+
+    @Test("AppUpdater: 生成される apply_update.sh に -n フラグが含まれず、5秒待機 -> SIGTERM -> SIGKILL フォールバックと zsh 構文整合を満たすこと")
+    func replacementScriptTerminatesOldPidAndAvoidsOpenNewInstanceFlag() throws {
+        let script = AppUpdater.buildReplacementScript(
+            oldPID: 98765,
+            workDirPath: "/tmp/quickdl_update_test_dir",
+            stagedAppPath: "/tmp/quickdl_update_test_dir/QuickDL.app",
+            targetAppPath: "/Users/test/Applications/My 'QuickDL'/QuickDL.app"
+        )
+
+        #expect(script.hasPrefix("#!/bin/zsh\n"))
+        #expect(script.contains("OLD_PID=\"98765\""))
+
+        // 1. 通常終了待機（0.2s × 25 = 最大5秒）と TERM -> 2秒待機 -> KILL フォールバックが含まれること
+        #expect(script.contains("for _ in {1..25}; do"))
+        #expect(script.contains("kill -TERM \"$OLD_PID\" 2>/dev/null || true"))
+        #expect(script.contains("for _ in {1..10}; do"))
+        #expect(script.contains("kill -KILL \"$OLD_PID\" 2>/dev/null || true"))
+
+        // 2. 二重起動の原因だった `/usr/bin/open -n` が含まれず、単一インスタンス起動 `/usr/bin/open "$TARGET_APP"` であること
+        #expect(!script.contains("open -n"))
+        #expect(script.contains("/usr/bin/open \"$TARGET_APP\""))
+
+        // 3. シングルクォートやスペースを含むパスでも `/bin/zsh -n` の構文チェックを通過すること
+        let tempScriptURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("verify_apply_update_\(UUID().uuidString).sh")
+        defer { try? FileManager.default.removeItem(at: tempScriptURL) }
+        try script.write(to: tempScriptURL, atomically: true, encoding: .utf8)
+
+        let proc = Process()
+        proc.executableURL = URL(fileURLWithPath: "/bin/zsh")
+        proc.arguments = ["-n", tempScriptURL.path]
+        try proc.run()
+        proc.waitUntilExit()
+        #expect(proc.terminationStatus == 0)
+    }
+
+    @Test("AppState: executeUpdateTermination がブリッジ解放・待機タスク停止・モーダルシート強制解除・フォールバック exit 発火を行うこと")
+    @MainActor
+    func executeUpdateTerminationCleansUpBridgeSheetsAndTriggersFallbackExit() async throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("quickdl_term_test_\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let settings = AppSettings(fileURL: tempDir.appendingPathComponent("settings.json"))
+        // yt-dlp 実行を走らせずに待機/一時停止状態のキャンセルを検証するため存在しないカスタムパスを設定
+        settings.customYtDlpPath = "/nonexistent/yt-dlp"
+        let state = AppState(
+            settings: settings,
+            historyStore: HistoryStore(fileURL: tempDir.appendingPathComponent("history.json")),
+            cookieStore: ExtensionCookieStore(directoryURL: tempDir.appendingPathComponent("Cookies", isDirectory: true))
+        )
+
+        // 1. エフェメラルポートでローカルブリッジを起動
+        state.startLocalBridgeIfNeeded(port: 0)
+        #expect(state.isLocalBridgeRunning)
+
+        // 2. シート表示状態 & 一時停止タスク & AppKit 実モーダルシートを用意
+        state.isShowingSettingsSheet = true
+        state.activeUpdateRelease = UpdateRelease(
+            version: "0.3.1",
+            releaseNotes: nil,
+            pageURL: AppConstants.releasesPageURL,
+            dmgURL: AppConstants.releasesPageURL,
+            dmgFileName: "QuickDL-0.3.1.dmg"
+        )
+        let pausedItem = DownloadTaskItem(
+            url: "https://example.com/video.mp4",
+            options: .defaultVideo4K,
+            outputDirectory: tempDir.path,
+            filenameTemplate: "%(title)s.%(ext)s"
+        )
+        pausedItem.status = .paused
+        state.queueManager.tasks.append(pausedItem)
+
+        let hostWindow = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 400, height: 300),
+            styleMask: [.titled, .closable],
+            backing: .buffered,
+            defer: false
+        )
+        let modalSheet = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 280, height: 180),
+            styleMask: [.titled],
+            backing: .buffered,
+            defer: false
+        )
+        hostWindow.makeKeyAndOrderFront(nil)
+        hostWindow.beginSheet(modalSheet) { _ in }
+        #expect(!hostWindow.sheets.isEmpty)
+        defer {
+            modalSheet.close()
+            hostWindow.close()
+        }
+
+        // 3. executeUpdateTermination をモック終了クロージャで実行
+        final class LockedBool: @unchecked Sendable {
+            private let lock = NSLock()
+            private var value = false
+            func setTrue() { lock.withLock { value = true } }
+            func get() -> Bool { lock.withLock { value } }
+        }
+
+        var terminateCalled = false
+        let fallbackFlag = LockedBool()
+
+        state.executeUpdateTermination(
+            fallbackDelaySeconds: 0.08,
+            performTerminate: {
+                terminateCalled = true
+            },
+            performFallbackExit: {
+                fallbackFlag.setTrue()
+            }
+        )
+
+        #expect(terminateCalled)
+        #expect(state.isTerminatingForUpdate)
+        #expect(!state.isLocalBridgeRunning)
+        #expect(!state.isShowingSettingsSheet)
+        #expect(state.activeUpdateRelease == nil)
+        #expect(pausedItem.status == .cancelled)
+        #expect(hostWindow.sheets.isEmpty)
+
+        // 4. NSApp.terminate がブロックされた想定でもフォールバック exit が確実に発火すること
+        try await Task.sleep(for: .milliseconds(160))
+        #expect(fallbackFlag.get())
+    }
 }

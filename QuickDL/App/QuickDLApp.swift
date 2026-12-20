@@ -21,8 +21,15 @@ final class QuickDLAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        if AppState.shared.isTerminatingForUpdate {
+            return true
+        }
         // メニューバー常駐時はウィンドウを閉じてもバックグラウンド待機を維持する
-        !AppState.shared.settings.showMenuBarIcon
+        return !AppState.shared.settings.showMenuBarIcon
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        AppState.shared.stopLocalBridge()
     }
 }
 

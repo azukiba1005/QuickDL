@@ -51,6 +51,7 @@ final class AppState {
     var activeUpdateRelease: UpdateRelease?
     var lastUpdateCheckStatus: UpdateStatus?
     var lastUpdateCheckMessage: String?
+    var isTerminatingForUpdate = false
 
     // ヘルプウインドウ選択・起動フック
     var selectedHelpTopicID: String = "quick-start"
@@ -84,12 +85,12 @@ final class AppState {
         bridgeServer?.isRunning ?? false
     }
 
-    func startLocalBridgeIfNeeded() {
+    func startLocalBridgeIfNeeded(port: UInt16 = AppConstants.localBridgePort) {
         if let bridgeServer, bridgeServer.isRunning {
             return
         }
         let server = LocalExtensionBridgeServer(
-            port: AppConstants.localBridgePort,
+            port: port,
             handlers: .init(
                 onDispatch: { [weak self] payload in
                     guard let self else { return (false, 0) }
@@ -103,6 +104,57 @@ final class AppState {
         )
         _ = server.start()
         self.bridgeServer = server
+    }
+
+    func stopLocalBridge() {
+        bridgeServer?.stop()
+        bridgeServer = nil
+    }
+
+    /// セルフアップデート置換スクリプト起動直後に呼び出し、ポート・タスク・モーダルシートを即座に解放する
+    func prepareForUpdateTermination() {
+        isTerminatingForUpdate = true
+
+        toastDismissTask?.cancel()
+        toastDismissTask = nil
+        clipboardMonitor.stopMonitoring()
+        if toolInstaller.isInstalling {
+            toolInstaller.cancel()
+        }
+        queueManager.cancelAllActiveTasks()
+        stopLocalBridge()
+
+        isShowingSettingsSheet = false
+        activePlaylistMetadata = nil
+        activeUpdateRelease = nil
+
+        for window in NSApplication.shared.windows {
+            var endedSheetIDs = Set<ObjectIdentifier>()
+            for sheet in window.sheets {
+                if endedSheetIDs.insert(ObjectIdentifier(sheet)).inserted {
+                    window.endSheet(sheet)
+                }
+            }
+            if let attached = window.attachedSheet,
+               endedSheetIDs.insert(ObjectIdentifier(attached)).inserted {
+                window.endSheet(attached)
+            }
+        }
+    }
+
+    /// 終了前クリーンアップを実行した上で `NSApp.terminate(nil)` を呼び、0.4秒後に `Darwin.exit(0)` で確実にプロセスを終了させる
+    func executeUpdateTermination(
+        fallbackDelaySeconds: TimeInterval = 0.4,
+        performTerminate: @MainActor () -> Void = { NSApp.terminate(nil) },
+        performFallbackExit: @escaping @Sendable () -> Void = { Darwin.exit(0) }
+    ) {
+        prepareForUpdateTermination()
+        DispatchQueue.global(qos: .userInteractive).asyncAfter(
+            deadline: .now() + fallbackDelaySeconds
+        ) {
+            performFallbackExit()
+        }
+        performTerminate()
     }
 
     var currentInputPlaylistKind: PlaylistURLKind {

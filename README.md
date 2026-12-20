@@ -250,8 +250,8 @@ APP_DISPLAY_NAME = QuickDL
 APP_BUNDLE_ID = com.personal.quickdl
 APP_URL_SCHEME = quickdl
 APP_GITHUB_REPO = azukiba1005/QuickDL
-APP_VERSION = 0.3.0
-APP_BUILD_NUMBER = 3
+APP_VERSION = 0.3.1
+APP_BUILD_NUMBER = 4
 ```
 
 > `APP_URL_SCHEME` を変更した場合は、ブラウザ拡張機能の設定画面にある「**MacアプリのURLスキーム名**」も同じ名前に変更して保存してください。

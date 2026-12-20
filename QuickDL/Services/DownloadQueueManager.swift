@@ -178,6 +178,20 @@ final class DownloadQueueManager {
         tasks.removeAll { $0.status == .completed || $0.status == .cancelled }
     }
 
+    /// アップデート終了前など、待機中・実行中の全タスクを即座に停止し新規スケジュールを抑止する
+    func cancelAllActiveTasks() {
+        for item in tasks where item.status == .queued || item.status == .paused {
+            item.status = .cancelled
+            item.speedText = ""
+            item.etaText = ""
+        }
+        let runners = Array(activeRunners.values)
+        activeRunners.removeAll()
+        for runner in runners {
+            runner.stop(reason: .cancel)
+        }
+    }
+
     func revealInFinder(task: DownloadTaskItem) {
         if let path = task.destinationFilePath,
            FileManager.default.fileExists(atPath: path) {

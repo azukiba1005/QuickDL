@@ -303,12 +303,20 @@ struct UpdatePromptSheet: View {
         let runner = AppUpdater()
         self.updater = runner
         self.updateTask = Task {
-            await runner.performUpdate(release: release) { nextPhase in
-                Task { @MainActor in
-                    self.phase = nextPhase
+            await runner.performUpdate(
+                release: release,
+                onPhase: { nextPhase in
+                    Task { @MainActor in
+                        self.phase = nextPhase
+                    }
+                },
+                onReadyToTerminate: { [appState] in
+                    self.phase = .installing
+                    appState.executeUpdateTermination()
                 }
-            }
+            )
             await MainActor.run {
+                guard !appState.isTerminatingForUpdate else { return }
                 self.updater = nil
                 self.updateTask = nil
             }
@@ -316,6 +324,9 @@ struct UpdatePromptSheet: View {
     }
 
     private func cancelActiveUpdate() {
+        guard !appState.isTerminatingForUpdate, phase != .installing else {
+            return
+        }
         updater?.cancel()
         updateTask?.cancel()
         updater = nil
